@@ -16,7 +16,7 @@ type Series struct {
 }
 
 func (series *Series) Append(candle Candle, definitions Definitions, values rules.Values) {
-	series.initialize(definitions, values)
+	series.initialize(definitions, values, false)
 
 	for key, definition := range definitions {
 		push(series.Calculators[key], definition, candle, values)
@@ -26,7 +26,7 @@ func (series *Series) Append(candle Candle, definitions Definitions, values rule
 	series.trim(definitions)
 }
 
-func (series *Series) initialize(definitions Definitions, values rules.Values) {
+func (series *Series) initialize(definitions Definitions, values rules.Values, replay bool) {
 	if series.Calculators == nil {
 		series.Calculators = make(map[string]*indicators.Calculator)
 		series.Baseline = make(map[string]*indicators.Calculator)
@@ -41,8 +41,12 @@ func (series *Series) initialize(definitions Definitions, values rules.Values) {
 	}
 
 	for key, definition := range definitions {
-		if series.Calculators[key] == nil {
+		missing := series.Calculators[key] == nil
+		if missing {
 			series.Baseline[key] = new(indicators.Calculator)
+		}
+
+		if replay || missing {
 			series.replay(definition, values)
 		}
 	}
@@ -77,11 +81,8 @@ func (series *Series) Correct(tick Tick, definitions Definitions, values rules.V
 
 		if candle.Last == minute {
 			candle.Close = tick.Price
-			series.initialize(definitions, values)
-			for _, definition := range definitions {
-				series.replay(definition, values)
-			}
-
+			candle.Seeded = false
+			series.initialize(definitions, values, true)
 			return
 		}
 	}

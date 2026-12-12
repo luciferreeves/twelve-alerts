@@ -20,7 +20,7 @@ func (worker *Worker) seed(ctx context.Context, key seriesKey, definitions strea
 	size := min(market.MaximumPage, max(800, 20*lookback))
 
 	expires := func(now time.Time, body []byte) time.Time {
-		return now.Truncate(duration).Add(duration)
+		return now.Truncate(time.Minute).Add(time.Minute)
 	}
 
 	started := time.Now().UTC()

@@ -3,12 +3,13 @@ package stream
 import "time"
 
 type Candle struct {
-	Start int64
-	Last  int64
-	Open  float64
-	High  float64
-	Low   float64
-	Close float64
+	Start  int64
+	Last   int64
+	Open   float64
+	High   float64
+	Low    float64
+	Close  float64
+	Seeded bool `json:",omitempty"`
 }
 
 func StartCandle(tick Tick, duration time.Duration) Candle {

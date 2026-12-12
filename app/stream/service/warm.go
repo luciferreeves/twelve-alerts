@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"alerts/app/indicators"
@@ -40,13 +41,32 @@ func (engine *Engine) Warm(ctx context.Context, symbol, interval string, history
 				state.Values = make(rules.Values)
 			}
 
-			before := at.Truncate(indicators.Duration(interval)).Unix()
-			if open := state.Open[interval]; open != nil {
-				before = min(before, open.Start)
+			bucket := at.Truncate(time.Minute)
+			if !state.Last.Before(bucket) && state.Minute.Before(bucket) {
+				bucket = state.Minute
 			}
 
-			series.Warm(history, before, definitions, state.Values)
+			before := bucket.Truncate(indicators.Duration(interval)).Unix()
+			restoreHistory(series, state, definitions, history, before)
 			return batch.Save()
 		})
 	})
+}
+
+func restoreHistory(series *stream.Series, state *stream.State, definitions stream.Definitions, history []stream.Candle, before int64) {
+	open := state.Open[series.Interval]
+	if open != nil {
+		hasLaterClose := slices.ContainsFunc(history, func(candle stream.Candle) bool {
+			return candle.Start > open.Start && candle.Start < before
+		})
+
+		if hasLaterClose {
+			series.Append(*open, definitions, state.Values)
+			delete(state.Open, series.Interval)
+		} else {
+			before = min(before, open.Start)
+		}
+	}
+
+	series.Warm(history, before, definitions, state.Values)
 }

@@ -10,23 +10,22 @@ import (
 )
 
 func updateCandles(batch *repository.Batch, state *stream.State, tick stream.Tick, groups stream.Intervals) (rules.Values, error) {
+	current := rules.Values{rules.Price: tick.Price}
 	if len(groups) == 0 {
 		state.Open = nil
-		return rules.Values{rules.Price: tick.Price}, nil
+		return current, nil
 	}
-
-	current := maps.Clone(state.Values)
-	if current == nil {
-		current = make(rules.Values)
-	}
-
-	current[rules.Price] = tick.Price
 
 	if state.Open == nil {
 		state.Open = make(map[string]*stream.Candle)
+	} else {
+		maps.DeleteFunc(state.Open, func(interval string, _ *stream.Candle) bool {
+			return groups[interval] == nil
+		})
 	}
 
 	for interval, definitions := range groups {
+		copyIndicators(current, state.Values, definitions)
 		duration := indicators.Duration(interval)
 		open := state.Open[interval]
 		bucket := tick.Bucket().Truncate(duration).Unix()

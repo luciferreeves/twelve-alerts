@@ -2,6 +2,7 @@ package service
 
 import (
 	"alerts/app/alerts"
+	"alerts/app/indicators"
 	"alerts/app/rules"
 	"alerts/app/stream"
 	"alerts/app/stream/repository"
@@ -59,11 +60,14 @@ func operands(plan *rules.Plan, current rules.Values) rules.Values {
 		rules.Price: current[rules.Price],
 	}
 
-	for key := range plan.Indicators {
-		if value, present := current[key]; present {
-			values[key] = value
+	copyIndicators(values, current, plan.Indicators)
+	return values
+}
+
+func copyIndicators(destination, source rules.Values, definitions map[string]indicators.Definition) {
+	for key := range definitions {
+		if value, present := source[key]; present {
+			destination[key] = value
 		}
 	}
-
-	return values
 }
