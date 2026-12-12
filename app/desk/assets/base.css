@@ -38,7 +38,7 @@ fieldset {
   margin: 0;
 }
 body {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.5;
   letter-spacing: -0.013em;
   font-variant-numeric: tabular-nums;
@@ -122,6 +122,20 @@ small,
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.skip {
+  position: fixed;
+  inset: 12px auto auto 16px;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--background);
+  background: var(--accent);
+  z-index: 10;
+  transform: translateY(-180%);
+}
+.skip:focus {
+  transform: translateY(0);
+}
 .icon {
   width: 18px;
   height: 18px;
@@ -161,11 +175,12 @@ nav a,
   align-items: center;
 }
 .bar {
-  height: 74px;
+  min-height: 74px;
   gap: clamp(32px, 5vw, 88px);
 }
 .brand {
   gap: 10px;
+  min-height: 44px;
   font-weight: 700;
   font-size: 25px;
   letter-spacing: -0.065em;
@@ -178,7 +193,7 @@ nav {
   gap: 30px;
 }
 nav a {
-  height: 100%;
+  align-self: stretch;
   position: relative;
   color: var(--sub);
   gap: 9px;
@@ -245,6 +260,9 @@ nav a.selected .icon {
 }
 .profile {
   gap: 8px;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
 }
 .profile span {
   display: grid;
@@ -298,6 +316,7 @@ nav a.selected .icon {
   border: 1px solid var(--border);
   min-width: 0;
   overflow: hidden;
+  container-type: inline-size;
 }
 .surface-head {
   padding: 0 23px;
@@ -327,6 +346,7 @@ nav a.selected .icon {
 }
 main {
   padding-bottom: 50px;
+  scroll-margin-top: 80px;
 }
 .counter,
 .pill {

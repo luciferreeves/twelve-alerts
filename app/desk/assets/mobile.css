@@ -54,7 +54,7 @@
   }
   .watch-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 68px;
+    grid-auto-rows: minmax(68px, auto);
   }
   .watch-row {
     padding-inline: 19px;
@@ -92,9 +92,11 @@
     padding-bottom: calc(68px + env(safe-area-inset-bottom));
   }
   .bar {
-    height: 64px;
+    min-height: 64px;
+    gap: 12px;
   }
   .top {
+    container-type: inline-size;
     position: sticky;
     top: 0;
     z-index: 5;
@@ -111,12 +113,12 @@
   }
   .bar-tools .primary {
     padding: 0 12px;
-    min-height: 38px;
+    min-height: 44px;
     font-size: 14px;
   }
   .profile span {
-    width: 34px;
-    height: 34px;
+    width: max(34px, 1.65em);
+    height: max(34px, 1.65em);
   }
   nav {
     position: fixed;
@@ -130,7 +132,8 @@
   }
   nav a {
     flex: 1;
-    height: 64px;
+    min-height: 64px;
+    line-height: 1.15;
     flex-direction: column;
     gap: 4px;
     justify-content: center;
@@ -166,8 +169,12 @@
   }
   .chart-card {
     position: relative;
-    height: 390px;
-    padding: 18px 16px 63px;
+    min-height: 400px;
+    height: auto;
+    padding: 18px 16px 74px;
+  }
+  .plot {
+    min-height: 170px;
   }
   .instrument .token {
     width: 38px;
@@ -189,7 +196,7 @@
   }
   .chart-tools {
     position: absolute;
-    bottom: 13px;
+    bottom: 11px;
     left: 15px;
     right: 15px;
   }
@@ -199,15 +206,16 @@
   .segmented button {
     flex: 1;
     min-width: 0;
-    height: 33px;
+    height: 44px;
   }
-  .square {
-    width: 40px;
-    height: 40px;
+  .square,
+  .remove {
+    width: 44px;
+    height: 44px;
   }
   .watch-list {
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 60px;
+    grid-auto-rows: minmax(60px, auto);
     padding-bottom: 7px;
     max-height: none;
   }
@@ -230,7 +238,7 @@
     column-gap: 9px;
     row-gap: 0;
     position: relative;
-    padding: 13px;
+    padding: 13px 38px 13px 13px;
   }
   .template-heading {
     grid-row: span 2;
@@ -284,19 +292,91 @@
   .panel-form :is(select, input, textarea) {
     font-size: 16px;
   }
-  .additions button {
-    min-height: 40px;
+  .additions button,
+  .clause :is(select, input),
+  .mode select,
+  .switcher label,
+  .link,
+  .resource a,
+  .danger {
+    min-height: 44px;
+    height: auto;
   }
   .test-form button {
     padding-inline: 10px;
   }
   .remove {
-    width: 36px;
-    height: 36px;
     top: 2px;
+  }
+  .clause:has(> .remove) {
+    padding-top: 46px;
   }
   .operand {
     grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
+  }
+  @container (width < 18rem) {
+    .bar {
+      padding-block: 8px;
+    }
+    .brand img,
+    .bar-tools .primary .icon {
+      display: none;
+    }
+    nav a {
+      flex: auto;
+      padding: 5px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
+  }
+}
+@container (width < 18rem) {
+  .watch-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .watch-row > :nth-child(3) {
+    display: none;
+  }
+  .surface-head,
+  .filters {
+    flex-wrap: wrap;
+  }
+  .filters > * {
+    min-width: 100%;
+  }
+}
+@container (width < 15rem) {
+  .watch-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding-block: 12px;
+    row-gap: 2px;
+  }
+  .watch-row > :last-child {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    text-align: left;
+  }
+  .instrument-name small,
+  .instrument-name strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .segmented {
+    overflow-x: auto;
+  }
+  .segmented button {
+    min-width: 2em;
+  }
+  .rule-row,
+  .event {
+    flex-wrap: wrap;
+  }
+  .rule-copy,
+  .event-copy {
+    flex-basis: 70%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

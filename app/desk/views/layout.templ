@@ -21,6 +21,7 @@ templ Document(page desk.Page) {
 			<script src="/assets/desk.js" defer></script>
 		</head>
 		<body>
+			<a class="skip" href="#main">Skip to workspace</a>
 			@Workspace(page)
 			<dialog id="drawer" aria-labelledby="panel-title">
 				<div id="panel"></div>
@@ -62,7 +63,7 @@ templ Workspace(page desk.Page) {
 				</div>
 			</div>
 		</header>
-		<main class="frame" id="main">
+		<main class="frame" id="main" tabindex="-1">
 			if page.Section=="overview" {
 				<div class="section-title">
 					<h1>Market overview</h1>
