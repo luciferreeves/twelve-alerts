@@ -9,6 +9,7 @@ import (
 	streamcontroller "alerts/app/stream/controller"
 	stream "alerts/app/stream/service"
 	"alerts/middleware"
+	"alerts/router/schema"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,6 +37,7 @@ func Initialize(engine *stream.Engine, history daily.Service) *gin.Engine {
 		Daily:    history,
 	}
 
+	application.GET("/openapi.json", schema.Handler())
 	application.POST("/eval/ticks", streamcontroller.Ingest(engine))
 
 	users := application.Group("/users/:user_id")

@@ -2,6 +2,8 @@ package rules
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"alerts/utils/numbers"
 )
@@ -41,32 +43,36 @@ type comparison struct {
 	previous relation
 }
 
-func Compare(left Operand, operator string, right Operand) (Condition, error) {
-	test := comparison{
-		left:  left,
-		right: right,
+type operator struct {
+	current  relation
+	previous relation
+}
+
+var operators = map[string]operator{
+	GreaterThan:        {current: numbers.GreaterThan},
+	LessThan:           {current: numbers.LessThan},
+	GreaterThanOrEqual: {current: numbers.GreaterThanOrEqual},
+	LessThanOrEqual:    {current: numbers.LessThanOrEqual},
+	CrossesAbove:       {current: numbers.GreaterThan, previous: numbers.LessThanOrEqual},
+	CrossesBelow:       {current: numbers.LessThan, previous: numbers.GreaterThanOrEqual},
+}
+
+func OperatorNames() []string {
+	return slices.Sorted(maps.Keys(operators))
+}
+
+func Compare(left Operand, name string, right Operand) (Condition, error) {
+	operation, known := operators[name]
+	if !known {
+		return nil, fmt.Errorf(UnknownOperator, name)
 	}
 
-	switch operator {
-	case GreaterThan:
-		test.current = numbers.GreaterThan
-	case GreaterThanOrEqual:
-		test.current = numbers.GreaterThanOrEqual
-	case LessThan:
-		test.current = numbers.LessThan
-	case LessThanOrEqual:
-		test.current = numbers.LessThanOrEqual
-	case CrossesAbove:
-		test.previous = numbers.LessThanOrEqual
-		test.current = numbers.GreaterThan
-	case CrossesBelow:
-		test.previous = numbers.GreaterThanOrEqual
-		test.current = numbers.LessThan
-	default:
-		return nil, fmt.Errorf(UnknownOperator, operator)
-	}
-
-	return test, nil
+	return comparison{
+		left:     left,
+		right:    right,
+		current:  operation.current,
+		previous: operation.previous,
+	}, nil
 }
 
 func (test comparison) Matches(previous, current Values) bool {

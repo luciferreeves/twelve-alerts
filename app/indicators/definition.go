@@ -43,10 +43,7 @@ func Parse(raw json.RawMessage) (Definition, error) {
 		return Definition{}, fmt.Errorf(InvalidInterval, interval)
 	}
 
-	lines := outputs[name]
-	if len(lines) == 0 {
-		lines = []string{name}
-	}
+	lines := Lines(name)
 
 	output := lines[0]
 	if supplied, exists := arguments["output"]; exists {
