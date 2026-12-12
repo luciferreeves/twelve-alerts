@@ -1,0 +1,11 @@
+*
+!go.mod
+!go.sum
+!main.go
+!app/
+!cmd/
+!config/
+!database/
+!middleware/
+!router/
+!utils/
