@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"alerts/app/indicators"
-
 	"alerts/utils/payload"
 )
 
@@ -72,4 +72,8 @@ func (plan *Plan) Streams() bool {
 
 func IsEvaluation(symbol string) bool {
 	return strings.HasPrefix(symbol, "EVAL:")
+}
+
+func (plan *Plan) CanBacktest() bool {
+	return !plan.News && (plan.Daily || len(plan.Indicators) == 0) && !slices.ContainsFunc(plan.Symbols, IsEvaluation)
 }

@@ -4,6 +4,7 @@ import (
 	alertcontroller "alerts/app/alerts/controller"
 	historycontroller "alerts/app/daily/controller"
 	daily "alerts/app/daily/service"
+	desk "alerts/app/desk/controller"
 	rules "alerts/app/rules/controller"
 	streamcontroller "alerts/app/stream/controller"
 	stream "alerts/app/stream/service"
@@ -18,6 +19,13 @@ func Initialize(engine *stream.Engine, history daily.Service) *gin.Engine {
 	application.HandleMethodNotAllowed = true
 
 	middleware.Initialize(application)
+
+	workspace := desk.Controller{
+		Registry: engine.Registry,
+		Store:    engine.Store,
+		Daily:    history,
+	}
+	workspace.Register(application)
 
 	rulesController := rules.Controller{
 		Registry: engine.Registry,

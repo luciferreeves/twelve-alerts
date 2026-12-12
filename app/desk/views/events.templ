@@ -1,0 +1,60 @@
+package views
+
+import (
+	"alerts/app/desk"
+	"alerts/app/desk/service"
+)
+
+templ Activity(page desk.Page) {
+	<section class="surface activity" aria-label="Alert history">
+		<div class="surface-head">
+			<h2>Recent alerts</h2>
+			if page.Section=="overview" && len(page.Events)>0 {
+				@more(page, "activity")
+			} else {
+				<span class="pill live"><span class="dot"></span>Live</span>
+			}
+		</div>
+		<div class="activity-body" hx-get={ view(page, "/activity") } hx-trigger="every 4s" hx-swap="innerHTML" hx-sync="this:drop">
+			@Events(page)
+		</div>
+	</section>
+}
+
+templ Events(page desk.Page) {
+	if len(page.Events)==0 {
+		<div class="empty">
+			<div class="radar">@icon("bell")</div>
+			<h3>No alerts yet</h3>
+			<p>When a rule fires, you’ll see it here.</p>
+		</div>
+	} else {
+		<div class="events">
+			for _,event:=range page.Events {
+				<article class="event">
+					@badge(event.Symbol)
+					<div class="event-copy">
+						if event.Rule!="" {
+							<button hx-get={ ruleURL(page, event.Rule) } hx-target="#panel">{ event.Title }</button>
+						} else {
+							<strong>{ event.Title }</strong>
+						}
+						<small>
+							{ event.Symbol }
+							if event.Value!="" {
+								<span>· { event.Value }</span>
+							}
+						</small>
+						if event.Detail!="" {
+							<p>{ event.Detail }</p>
+						}
+						if page.Section=="activity" {
+							<small>Triggered { event.Time.Format("02 Jan 2006 · 15:04:05.000 UTC") }</small>
+						}
+					</div>
+					<time title={ event.Detected.Format("02 Jan 2006 · 15:04:05.000 UTC") }>{ service.Relative(event.Detected) }</time>
+				</article>
+			}
+		</div>
+	}
+}

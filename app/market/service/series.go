@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"alerts/app/indicators"
+	"alerts/utils/numbers"
 )
 
 type Row map[string]any
@@ -23,6 +24,15 @@ type Day struct {
 type Series struct {
 	Metadata Metadata `json:"meta"`
 	Values   []Row    `json:"values"`
+}
+
+func (row Row) Price(field string, fallback float64) float64 {
+	value, valid := numbers.Parse(row[field])
+	if !valid {
+		return fallback
+	}
+
+	return value
 }
 
 func (row Row) Date() string {

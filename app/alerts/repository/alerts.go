@@ -46,3 +46,14 @@ func List(ctx context.Context, store *gorm.DB, userID string, since time.Time) (
 
 	return records, nil
 }
+
+func Recent(ctx context.Context, store *gorm.DB, userID string, limit int) ([]alerts.Alert, error) {
+	records := make([]alerts.Alert, 0)
+	result := store.WithContext(ctx).Where("user_id = ?", userID).
+		Order("detected_at DESC, rowid DESC").Limit(limit).Find(&records)
+	if result.Error != nil {
+		return nil, fmt.Errorf("load recent alerts: %w", result.Error)
+	}
+
+	return records, nil
+}

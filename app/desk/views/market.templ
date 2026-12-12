@@ -1,0 +1,96 @@
+package views
+
+import "alerts/app/desk"
+
+templ Market(market desk.Market) {
+	<section id="market" class="pair" hx-get={ market.Current() } hx-trigger="every 60s" hx-swap="outerHTML" hx-sync="this:replace">
+		<input type="hidden" id="market-symbol" name="symbol" value={ market.Selection.Symbol }/>
+		<div class="surface chart-card" hx-target="#market" hx-swap="outerHTML" hx-sync="#market:replace">
+			<div class="quote-head">
+				<div class="instrument">
+					@badge(market.Selection.Symbol)
+					<div>
+						<h2>{ market.Selection.Symbol }</h2>
+						<span>{ desk.Instrument(market.Selection.Symbol) }</span>
+					</div>
+				</div>
+				<div class="chart-tools">
+					<div class="segmented" role="group" aria-label="Chart range">
+						for _,span:=range desk.Ranges {
+							<button class={ active(span == market.Span) } aria-pressed={ span == market.Span } hx-get={ market.URL(market.Selection.Symbol, span, market.Candles) }>
+								{ span }
+							</button>
+						}
+					</div>
+					<button class="square style-toggle" aria-label="Toggle candlestick chart" title="Switch chart type" aria-pressed={ market.Candles } hx-get={ market.URL(market.Selection.Symbol, market.Span, !market.Candles) }>
+						if market.Candles {
+							@icon("chart")
+						} else {
+							@icon("candles")
+						}
+					</button>
+				</div>
+			</div>
+			if len(market.Points)>0 {
+				<div class="ticker">
+					<strong>{ desk.Price(market.Latest) }</strong>
+					<span class={ "movement",market.Direction() }>
+						@icon("launch")<span>{ market.Delta() }</span>
+					</span>
+					<span class={ "change",market.Direction() }>{ market.ChangeLabel() }</span>
+				</div>
+				<div class="plot" data-points={ legend(market) } data-candles={ market.Candles } data-range={ market.Span }>
+					<canvas tabindex="0" aria-label={ market.Selection.Symbol + " price chart, " + market.Span + ". Use arrow keys to inspect values." }></canvas>
+					<div class="tooltip" role="status" hidden></div>
+				</div>
+			} else {
+				<div class="empty chart-empty">
+					@icon("chart")
+					if !market.Enabled {
+						<h3>Market feed offline</h3>
+						<p>Live charts need a Twelve Data API key on the server.</p>
+					} else {
+						<h3>Chart unavailable</h3>
+						<button class="link" hx-get={ market.Current() }>Try again</button>
+					}
+				</div>
+			}
+		</div>
+		<aside class="surface watch" aria-label="Watchlist">
+			<div class="surface-head">
+				<h2>Watchlist</h2>
+				<button class="square" aria-label="Edit watchlist" title="Edit watchlist" hx-get="/watchlist" hx-target="#panel" hx-swap="innerHTML">
+					@icon("plus")
+				</button>
+			</div>
+			<div class="watch-list" hx-target="#market" hx-swap="outerHTML" hx-sync="#market:replace">
+				for _,quote:=range market.List {
+					<button hx-get={ market.URL(quote.Symbol, market.Span, market.Candles) } class={ "watch-row",active(quote.Symbol==market.Selection.Symbol) } aria-pressed={ quote.Symbol == market.Selection.Symbol }>
+						@badge(quote.Symbol)
+						<span class="instrument-name"><strong>{ quote.Symbol }</strong><small>{ desk.Instrument(quote.Symbol) }</small></span>
+						if len(quote.Points)>0 {
+							<svg viewBox="0 0 86 28" class={ "spark",quote.Direction() } aria-hidden="true">
+								<polyline points={ quote.Line } fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"></polyline>
+							</svg>
+							<span class="price">
+								<strong>{ desk.Price(quote.Latest) }</strong>
+								<small class={ quote.Direction() }>{ quote.Delta() }</small>
+							</span>
+						} else {
+							<span></span><span class="muted">No data</span>
+						}
+					</button>
+				}
+			</div>
+		</aside>
+	</section>
+}
+
+templ Watchlist(symbols string) {
+	@heading("Edit watchlist", "Choose up to ten instruments in display order.")
+	<form class="panel-form" hx-post="/market" hx-target="#market" hx-swap="outerHTML">
+		<label>Symbols<textarea rows="4" name="symbols" required>{ symbols }</textarea></label>
+		<p class="hint">Separate symbols with commas. Use pairs like BTC/USD or a ticker like AAPL.</p>
+		<button class="primary">Save watchlist @icon("tick")</button>
+	</form>
+}

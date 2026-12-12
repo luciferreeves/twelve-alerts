@@ -64,21 +64,12 @@ func readCandle(row market.Row, duration time.Duration) (stream.Candle, error) {
 		return stream.Candle{}, fmt.Errorf("missing closing price for %s", timestamp)
 	}
 
-	price := func(field string) float64 {
-		value, found := numbers.Parse(row[field])
-		if !found {
-			return closePrice
-		}
-
-		return value
-	}
-
 	return stream.Candle{
 		Start: start.Unix(),
 		Last:  start.Add(duration - time.Minute).Unix(),
-		Open:  price("open"),
-		High:  price("high"),
-		Low:   price("low"),
+		Open:  row.Price("open", closePrice),
+		High:  row.Price("high", closePrice),
+		Low:   row.Price("low", closePrice),
 		Close: closePrice,
 	}, nil
 }

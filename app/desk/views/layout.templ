@@ -1,0 +1,139 @@
+package views
+
+import "alerts/app/desk"
+
+templ Document(page desk.Page) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+			<meta name="theme-color" content="#0c0f12"/>
+			<meta name="htmx-config" content='{"defaultSettleDelay":0,"historyCacheSize":0,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"scrollIntoViewOnBoost":false}'/>
+			<title>Pulse · Market alerts</title>
+			<link rel="icon" href="/assets/mark.svg" type="image/svg+xml"/>
+			<link rel="stylesheet" href="/assets/base.css"/>
+			<link rel="stylesheet" href="/assets/market.css"/>
+			<link rel="stylesheet" href="/assets/panels.css"/>
+			<link rel="stylesheet" href="/assets/mobile.css"/>
+			<script src="/assets/htmx.js" defer></script>
+			<script src="/assets/chart.js" defer></script>
+			<script src="/assets/desk.js" defer></script>
+		</head>
+		<body>
+			@Workspace(page)
+			<dialog id="drawer" aria-labelledby="panel-title">
+				<div id="panel"></div>
+			</dialog>
+			<div id="notice" role="status" aria-live="polite"></div>
+			<div id="progress" aria-hidden="true"></div>
+		</body>
+	</html>
+}
+
+templ Workspace(page desk.Page) {
+	<div id="workspace" data-user={ page.User }>
+		<header class="top">
+			<div class="frame bar">
+				<a class="brand" href={ templ.URL(page.Path()) } hx-get={ page.Path() } hx-push-url="true" hx-target="#workspace" hx-swap="outerHTML">
+					<img src="/assets/mark.svg" width="34" height="34" alt=""/>Pulse
+				</a>
+				<nav aria-label="Workspace" hx-target="#workspace" hx-swap="outerHTML" hx-push-url="true">
+					@nav(page, "overview", "Overview", "grid")
+					@nav(page, "rules", "Rules", "sliders")
+					@nav(page, "activity", "Activity", "pulse")
+				</nav>
+				<div class="bar-tools">
+					<div class="utc">@icon("clock")<time id="clock">{ page.Updated.Format("15:04:05") }</time> UTC</div>
+					<button
+						id="new-rule"
+						class="primary"
+						if page.Section=="overview" {
+							hx-include="#market-symbol"
+						}
+						hx-get={ view(page, "/create") }
+						hx-target="#panel"
+					>
+						@icon("plus") New rule
+					</button>
+					<button class="profile" aria-label="Switch workspace" hx-get={ page.Path() + "/profile" } hx-target="#panel">
+						<span>{ page.Initials() }</span>@icon("down")
+					</button>
+				</div>
+			</div>
+		</header>
+		<main class="frame" id="main">
+			if page.Section=="overview" {
+				<div class="section-title">
+					<h1>Market overview</h1>
+					<div class="workspace-meta"><span class="dot"></span>{ page.Display() }</div>
+				</div>
+				<div class="dashboard">
+					<section id="market" class="pair" hx-get="/market" hx-trigger="load" hx-swap="outerHTML" hx-preserve="true">
+						<input id="market-symbol" type="hidden" name="symbol" value="BTC/USD"/>
+						<div class="surface pending" aria-busy="true">Loading market data…</div>
+						<div class="surface pending" aria-busy="true">Loading watchlist…</div>
+					</section>
+					<div class="pair lower">
+						@Rules(page)
+						@Activity(page)
+					</div>
+				</div>
+			} else if page.Section=="rules" {
+				<div class="section-title">
+					<h1>Rules</h1>
+					<div class="workspace-meta">{ page.Display() }</div>
+				</div>
+				@Rules(page)
+			} else {
+				<div class="section-title">
+					<h1>Activity</h1>
+					<div class="workspace-meta">{ page.Display() }</div>
+				</div>
+				@Activity(page)
+			}
+		</main>
+	</div>
+}
+
+templ nav(page desk.Page, section, label, glyph string) {
+	<a
+		href={ templ.URL(page.Link(section)) }
+		hx-get={ page.Link(section) }
+		class={ active(page.Section == section) }
+		if page.Section==section {
+			aria-current="page"
+		}
+	>
+		@icon(glyph)<span>{ label }</span>
+	</a>
+}
+
+templ heading(title, subtitle string) {
+	<div class="panel-heading">
+		<div>
+			<h2 id="panel-title">{ title }</h2>
+			if subtitle!="" {
+				<p>{ subtitle }</p>
+			}
+		</div>
+		<button class="square dismiss" type="button" aria-label="Close panel">@icon("close")</button>
+	</div>
+}
+
+templ Profile(page desk.Page) {
+	@heading("Workspace", "Use the same user ID here and in the API.")
+	<form hx-get="/" hx-target="#workspace" hx-swap="outerHTML" class="panel-form">
+		<label>
+			Workspace ID
+			<input name="workspace" required value={ page.User } autocomplete="off" pattern="[^\/?#]+" maxlength="100"/>
+		</label>
+		<p class="hint">Workspaces are public. Anyone with this ID can see and change its rules.</p>
+		<button class="primary">Open workspace @icon("arrow")</button>
+	</form>
+	<div class="resource"><a href="/openapi.json" target="_blank" rel="noopener">API schema @icon("launch")</a></div>
+}
+
+templ Message(message string) {
+	<p class="problem" role="alert">{ message }</p>
+}

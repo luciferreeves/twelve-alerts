@@ -1,0 +1,162 @@
+package views
+
+import "alerts/app/desk"
+
+templ Create(draft desk.Draft) {
+	@heading("New rule", "Choose your instruments and when to notify you.")
+	<form class="panel-form" id="composer" hx-post={ view(draft.Page, "/save") } hx-target="#panel" hx-sync="this:replace" hx-disabled-elt="#save-rule">
+		if draft.Error!="" {
+			@Message(draft.Error)
+		}
+		<fieldset class="switcher" hx-include="closest form" hx-target="#panel">
+			<legend class="sr-only">Rule type</legend>
+			<label><input type="radio" name="type" value="condition" checked?={ !draft.News } hx-post={ view(draft.Page, "/compose") }/>@icon("sliders") Condition</label>
+			<label><input type="radio" name="type" value="news" checked?={ draft.News } hx-post={ view(draft.Page, "/compose") }/>@icon("news") Company news</label>
+		</fieldset>
+		<label>
+			Rule name <span class="optional">Optional</span>
+			<input name="name" id="rule-name" placeholder="Auto-name from condition" value={ draft.Name } autocomplete="off"/>
+		</label>
+		<label>
+			Symbols
+			<input id="symbols" name="symbols" value={ draft.Symbols } placeholder="BTC/USD, ETH/USD" required autocomplete="off" spellcheck="false"/>
+			<small>Use commas to watch multiple instruments.</small>
+		</label>
+		if draft.News {
+			<p class="explanation">Get one alert for each new company announcement published after activation.</p>
+		} else {
+			<div class="builder" hx-target="#panel" hx-include="closest form">
+				@group(draft.Root, "root", view(draft.Page, "/compose"))
+			</div>
+			<datalist id="fields">
+				<option value="earnings.earnings.0.surprise_prc">Earnings surprise</option>
+				<option value="statistics.valuations_metrics.trailing_pe">Trailing P/E</option>
+				<option value="income_statement.income_statement.0.sales">Latest revenue</option>
+				<option value="earnings.earnings.0.actual">Latest EPS</option>
+			</datalist>
+		}
+		<div class="form-actions">
+			<button class="subtle dismiss" type="button">Cancel</button>
+			<button id="save-rule" type="submit" class="primary">@icon("plus") Create rule</button>
+		</div>
+	</form>
+}
+
+templ group(node desk.Node, path, route string) {
+	<div class="conditions">
+		<input type="hidden" name={ path + ".count" } value={ number(len(node.Children())) }/>
+		<div class="mode">
+			Match
+			<select aria-label="Match conditions" name={ path + ".mode" }>
+				<option value="all" selected?={ len(node.All)>0 }>all</option>
+				<option value="any" selected?={ len(node.Any)>0 }>any</option>
+			</select>
+			of these conditions
+		</div>
+		for index,entry:=range node.Children() {
+			<div class="clause">
+				if len(node.Children())>1 {
+					<button type="button" class="remove" title="Remove condition" aria-label="Remove condition" name="action" value={ "remove:" + child(path, index) } hx-post={ route }>
+						@icon("close")
+					</button>
+				}
+				if len(entry.Children())>0 {
+					@group(entry, child(path, index), route)
+				} else {
+					@argument(entry.Left, child(path, index)+".left", "When", route)
+					<label>
+						Comparison
+						<select aria-label="Comparison" name={ child(path, index) + ".op" }>
+							@choices(desk.Operators, entry.Op)
+						</select>
+					</label>
+					@argument(entry.Right, child(path, index)+".right", "Against", route)
+				}
+			</div>
+		}
+		<div class="additions">
+			<button type="button" class="link" name="action" value={ "add:" + path } hx-post={ route }>@icon("plus") Condition</button>
+			<button type="button" class="link" name="action" value={ "group:" + path } hx-post={ route }>@icon("group") Group</button>
+		</div>
+	</div>
+}
+
+templ choices(options []desk.Choice, current string) {
+	for _,choice:=range options {
+		<option value={ choice.Key } selected?={ choice.Key==current }>{ choice.Name }</option>
+	}
+}
+
+templ argument(value desk.Argument, key, label, route string) {
+	<div class="operand">
+		<label>
+			{ label }
+			<select id={ key + ".kind" } name={ key + ".kind" } hx-post={ route }>
+				@choices(desk.Inputs, value.Kind())
+			</select>
+		</label>
+		switch value.Kind() {
+			case "value":
+				<label>
+					Value
+					<input name={ key + ".value" } type="number" placeholder="Enter target" step="any" required value={ value.Text("value") }/>
+				</label>
+			case "field":
+				<label class="full">
+					Field path
+					<input name={ key + ".field" } list="fields" autocomplete="off" required placeholder="earnings.earnings.0.surprise_prc" value={ value.Text("field") }/>
+				</label>
+			case "indicator":
+				@indicator(value.Indicator(), key, route)
+		}
+	</div>
+}
+
+templ indicator(options desk.Argument, key, route string) {
+	<input type="hidden" name={ key + ".previous" } value={ options.Text("name") }/>
+	<label>
+		Indicator
+		<select name={ key + ".indicator" } id={ key + ".indicator" } hx-post={ route }>
+			@choices(desk.Indicators, options.Text("name"))
+		</select>
+	</label>
+	<label>
+		Interval
+		<select name={ key + ".interval" }>
+			@choices(desk.Intervals, options.Text("interval"))
+		</select>
+	</label>
+	if options.Text("name")=="macd" {
+		@period(options, key, "fast_period", "Fast", "12")
+		@period(options, key, "slow_period", "Slow", "26")
+		@period(options, key, "signal_period", "Signal", "9")
+		@line(options, key, []string{"macd", "macd_signal", "macd_hist"})
+	} else {
+		@period(options, key, "time_period", "Period", defaultPeriod(options.Text("name")))
+		if options.Text("name")=="bbands" {
+			<label>
+				Deviation
+				<input type="number" min="0.01" step="any" name={ key + ".sd" } value={ options.Text("sd") } placeholder="2"/>
+			</label>
+			@line(options, key, []string{"upper_band", "middle_band", "lower_band"})
+		}
+	}
+}
+
+templ period(options desk.Argument, key, field, label, fallback string) {
+	<label>
+		{ label }
+		<input type="number" min="1" step="1" name={ key + "." + field } value={ options.Text(field) } placeholder={ fallback }/>
+	</label>
+}
+
+templ line(options desk.Argument, key string, outputs []string) {
+	<label>
+		Output
+		<select name={ key + ".output" }>
+			for _,output:=range outputs {
+				<option value={ output } selected?={ options.Text("output")==output }>{ output }</option>
+			}
+		</select>
+	</label>
+}

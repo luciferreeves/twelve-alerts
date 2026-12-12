@@ -1,0 +1,131 @@
+package views
+
+import (
+	daily "alerts/app/daily/service"
+	"alerts/app/desk"
+)
+
+templ Rules(page desk.Page) {
+	<section class="surface rules" aria-label="Active rules">
+		<div class="surface-head">
+			<h2>Active rules <span class="counter">{ number(page.Count) }</span></h2>
+			if page.Section=="overview" && page.Count>0 {
+				@more(page, "rules")
+			}
+		</div>
+		if page.Section=="rules" || page.Count>5 {
+			<form class="filters" hx-get={ view(page, "/rules") } hx-trigger="input changed delay:200ms, change" hx-target="#rows" hx-sync="this:replace">
+				<div class="search">
+					@icon("search")
+					<input type="search" placeholder="Search rules or symbols" aria-label="Search rules" name="search" value={ page.Search }/>
+				</div>
+				<select name="filter" aria-label="Filter by rule type">
+					for _,label:=range []string{"All","Stream","Daily","News"} {
+						<option value={ label } selected?={ page.Filter==label }>{ label }</option>
+					}
+				</select>
+			</form>
+		}
+		<div id="rows">
+			@RuleRows(page)
+		</div>
+	</section>
+}
+
+templ RuleRows(page desk.Page) {
+	if page.Count==0 {
+		<div class="starter">
+			<span class="subtitle">Start with a template or</span>
+			<button class="link" hx-get={ view(page, "/create") } hx-target="#panel">build a custom rule</button>
+			<div class="templates">
+				for _,item:=range desk.Shortcuts {
+					<button class="template" hx-get={ preset(page, item.Code) } hx-target="#panel">
+						<span class="template-heading">@badge(item.Symbol)<span class="action">@icon("launch")</span></span>
+						<strong>{ item.Title }</strong>
+						<small>{ item.Subtitle }</small>
+					</button>
+				}
+			</div>
+		</div>
+	} else if len(page.Cards)==0 {
+		<div class="empty"><h3>No matching rules</h3><p>Try another name, ticker or rule type.</p></div>
+	} else {
+		<div class="rule-list" hx-target="#panel">
+			for index,card:=range page.Cards {
+				if page.Section!="overview" || index<5 {
+					<button class="rule-row" hx-get={ ruleURL(page, card.ID) }>
+						@badge(card.Symbols[0])
+						<span class="rule-copy">
+							<strong>{ card.Title() }</strong>
+							<small>{ join(card.Symbols) } · { card.Summary }</small>
+						</span>
+						<span class="pill"><span class="dot"></span>{ card.Category }</span>
+						@icon("next")
+					</button>
+				}
+			}
+		</div>
+	}
+}
+
+templ more(page desk.Page, section string) {
+	<a class="link" href={ templ.URL(page.Link(section)) } hx-get={ page.Link(section) } hx-push-url="true" hx-target="#workspace" hx-swap="outerHTML">
+		View all @icon("arrow")
+	</a>
+}
+
+templ Detail(page desk.Page, card desk.Card) {
+	@heading(card.Title(), card.Category+" rule")
+	<div class="panel-form">
+		<div class="symbol-line">
+			for _,symbol:=range card.Symbols {
+				<span>
+					@badge(symbol)<span>{ symbol }</span>
+				</span>
+			}
+		</div>
+		<div class="explanation">
+			<span>Trigger when</span>
+			<p>{ card.Summary }</p>
+		</div>
+		if card.CanTest {
+			<form class="test-form" hx-get={ page.Path() + "/rules/" + card.ID + "/history" } hx-target="#history" hx-disabled-elt="find button">
+				<label>
+					Trading days
+					<select name="days">
+						for _,days:=range []string{"7","14","30","60","90","180","365"} {
+							<option selected?={ days=="30" }>{ days }</option>
+						}
+					</select>
+				</label>
+				<button class="primary">@icon("chart") Run backtest</button>
+			</form>
+			<div id="history" aria-live="polite"></div>
+		}
+		<button class="danger" hx-delete={ ruleURL(page, card.ID) } hx-confirm="Remove this rule? Existing alerts will stay in Activity." hx-target="#panel">
+			@icon("delete") Delete rule
+		</button>
+	</div>
+}
+
+templ Backtest(results []daily.Alert, days int) {
+	<div class="results">
+		<h3>{ number(len(results)) } alerts over { number(days) } trading days</h3>
+		if len(results)==0 {
+			<p class="hint">This condition never turned true during the window.</p>
+		} else {
+			<table>
+				<thead><tr><th>Date</th><th>Symbol</th><th>Close</th></tr></thead>
+				<tbody>
+					for _,result:=range results {
+						<tr>
+							<td>{ result.TriggeredAt }</td>
+							<td>{ result.Symbol }</td>
+							<td>{ desk.Price(result.Values["price"]) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	</div>
+}

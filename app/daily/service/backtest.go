@@ -20,7 +20,7 @@ type Alert struct {
 var ErrIntraday = errors.New("backtests require a daily or price-only rule on provider symbols")
 
 func (service Service) Backtest(ctx context.Context, plan *rules.Plan, days int) ([]Alert, error) {
-	if plan.News || (plan.Streams() && len(plan.Indicators) > 0) || slices.ContainsFunc(plan.Symbols, rules.IsEvaluation) {
+	if !plan.CanBacktest() {
 		return nil, ErrIntraday
 	}
 

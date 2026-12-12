@@ -61,6 +61,13 @@ func (registry *Registry) notify() {
 	registry.changed = make(chan struct{})
 }
 
+func (registry *Registry) Plans(userID string) []*rules.Plan {
+	registry.mutex.RLock()
+	defer registry.mutex.RUnlock()
+
+	return slices.Clone(registry.byUser[userID])
+}
+
 func (registry *Registry) List(userID string) []*rules.Rule {
 	registry.mutex.RLock()
 	defer registry.mutex.RUnlock()

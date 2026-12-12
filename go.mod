@@ -3,6 +3,7 @@ module alerts
 go 1.27.5
 
 require (
+	github.com/a-h/templ v0.3.1118
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/coder/websocket v1.8.16
 	github.com/gin-gonic/gin v1.12.0
