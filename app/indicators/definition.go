@@ -17,6 +17,7 @@ type Definition struct {
 	Interval   string
 	Output     string
 	Parameters url.Values
+	settings   settings
 }
 
 var validName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -60,9 +61,15 @@ func Parse(raw json.RawMessage) (Definition, error) {
 		return Definition{}, parseError
 	}
 
+	var calculation settings
 	if interval != Day {
 		if validationError := prepareStream(name, parameters); validationError != nil {
 			return Definition{}, validationError
+		}
+
+		calculation, parseError = readSettings(parameters)
+		if parseError != nil {
+			return Definition{}, fmt.Errorf("read indicator settings: %w", parseError)
 		}
 	}
 
@@ -72,5 +79,6 @@ func Parse(raw json.RawMessage) (Definition, error) {
 		Interval:   interval,
 		Output:     output,
 		Parameters: parameters,
+		settings:   calculation,
 	}, nil
 }

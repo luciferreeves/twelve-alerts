@@ -56,36 +56,61 @@ func prepareStream(name string, parameters url.Values) error {
 		if !parameters.Has(key) {
 			parameters.Set(key, fallback)
 		}
+	}
 
-		if validationError := validateParameter(key, parameters); validationError != nil {
-			return validationError
+	if parameters.Has("ma_type") {
+		average := strings.ToUpper(parameters.Get("ma_type"))
+		if !slices.Contains([]string{"SMA", "EMA", "WMA"}, average) {
+			return errors.New(InvalidAverage)
 		}
+
+		parameters.Set("ma_type", average)
 	}
 
 	return nil
 }
 
-func validateParameter(key string, parameters url.Values) error {
-	value := parameters.Get(key)
+type settings struct {
+	Period    int
+	Fast      int
+	Slow      int
+	Signal    int
+	Deviation float64
+}
 
-	switch key {
-	case "sd":
-		deviation, parseError := strconv.ParseFloat(value, 64)
-		if parseError != nil || deviation <= 0 || math.IsInf(deviation, 0) || math.IsNaN(deviation) {
-			return errors.New(InvalidDeviation)
-		}
-	case "ma_type":
-		average := strings.ToUpper(value)
-		if !slices.Contains([]string{"SMA", "EMA", "WMA"}, average) {
-			return errors.New(InvalidAverage)
-		}
-		parameters.Set(key, average)
-	default:
-		period, parseError := strconv.Atoi(value)
-		if parseError != nil || period < 1 {
-			return fmt.Errorf(InvalidPeriod, key)
+func readSettings(parameters url.Values) (settings, error) {
+	var periods settings
+
+	fields := map[string]*int{
+		"time_period":   &periods.Period,
+		"fast_period":   &periods.Fast,
+		"slow_period":   &periods.Slow,
+		"signal_period": &periods.Signal,
+	}
+
+	for name, destination := range fields {
+		if parameters.Has(name) {
+			value, parseError := strconv.Atoi(parameters.Get(name))
+			if parseError != nil || value < 1 || value > math.MaxInt/2 {
+				return settings{}, fmt.Errorf(InvalidPeriod, name)
+			}
+
+			*destination = value
 		}
 	}
 
-	return nil
+	if parameters.Has("sd") {
+		value, parseError := strconv.ParseFloat(parameters.Get("sd"), 64)
+		if parseError != nil || value <= 0 || math.IsInf(value, 0) || math.IsNaN(value) {
+			return settings{}, errors.New(InvalidDeviation)
+		}
+
+		periods.Deviation = value
+	}
+
+	if periods.Fast > periods.Slow {
+		periods.Fast, periods.Slow = periods.Slow, periods.Fast
+	}
+
+	return periods, nil
 }
