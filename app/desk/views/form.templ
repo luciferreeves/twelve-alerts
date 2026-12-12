@@ -1,6 +1,9 @@
 package views
 
-import "alerts/app/desk"
+import (
+	"alerts/app/desk"
+	"alerts/app/indicators"
+)
 
 templ Create(draft desk.Draft) {
 	@heading("New rule", "Choose your instruments and when to notify you.")
@@ -126,27 +129,29 @@ templ indicator(options desk.Argument, key, route string) {
 			@choices(desk.Intervals, options.Text("interval"))
 		</select>
 	</label>
-	if options.Text("name")=="macd" {
-		@period(options, key, "fast_period", "Fast", "12")
-		@period(options, key, "slow_period", "Slow", "26")
-		@period(options, key, "signal_period", "Signal", "9")
-		@line(options, key, []string{"macd", "macd_signal", "macd_hist"})
+	{{ name := options.Text("name") }}
+	if name=="macd" {
+		@period(options, key, "fast_period", "Fast")
+		@period(options, key, "slow_period", "Slow")
+		@period(options, key, "signal_period", "Signal")
 	} else {
-		@period(options, key, "time_period", "Period", defaultPeriod(options.Text("name")))
-		if options.Text("name")=="bbands" {
+		@period(options, key, "time_period", "Period")
+		if name=="bbands" {
 			<label>
 				Deviation
-				<input type="number" min="0.01" step="any" name={ key + ".sd" } value={ options.Text("sd") } placeholder="2"/>
+				<input type="number" min="0.01" step="any" name={ key + ".sd" } value={ options.Text("sd") } placeholder={ indicators.Default(name, "sd") }/>
 			</label>
-			@line(options, key, []string{"upper_band", "middle_band", "lower_band"})
 		}
+	}
+	if outputs:=indicators.Lines(name);len(outputs)>1 {
+		@line(options, key, outputs)
 	}
 }
 
-templ period(options desk.Argument, key, field, label, fallback string) {
+templ period(options desk.Argument, key, field, label string) {
 	<label>
 		{ label }
-		<input type="number" min="1" step="1" name={ key + "." + field } value={ options.Text(field) } placeholder={ fallback }/>
+		<input type="number" min="1" step="1" name={ key + "." + field } value={ options.Text(field) } placeholder={ indicators.Default(options.Text("name"), field) }/>
 	</label>
 }
 

@@ -54,14 +54,3 @@ func active(selected bool) string {
 	}
 	return ""
 }
-
-func defaultPeriod(name string) string {
-	switch name {
-	case "rsi":
-		return "14"
-	case "bbands":
-		return "20"
-	default:
-		return "9"
-	}
-}

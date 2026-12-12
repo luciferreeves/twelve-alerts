@@ -9,6 +9,10 @@ func StreamNames() []string {
 	return slices.Sorted(maps.Keys(defaults))
 }
 
+func Default(name, parameter string) string {
+	return defaults[name][parameter]
+}
+
 func MultiLineNames() []string {
 	return slices.Sorted(maps.Keys(outputs))
 }
