@@ -14,6 +14,7 @@ import (
 	"alerts/app/desk/assets"
 	"alerts/app/desk/service"
 	"alerts/app/desk/views"
+	"alerts/app/rules"
 	registry "alerts/app/rules/service"
 	"alerts/utils/shortcuts"
 
@@ -68,12 +69,12 @@ func page(request *gin.Context) desk.Page {
 	user := request.Param("user")
 	if user == "" {
 		user = strings.TrimSpace(request.Query("workspace"))
-		if user == "" || strings.ContainsAny(user, "/?#") || user == "." || user == ".." {
+		if invalidUser(user) {
 			user, _ = request.Cookie("workspace")
 		}
 	}
 
-	if user == "" || strings.ContainsAny(user, "/?#") || user == "." || user == ".." {
+	if invalidUser(user) {
 		user = "desk-" + strings.ToLower(rand.Text()[:10])
 	}
 
@@ -84,6 +85,10 @@ func page(request *gin.Context) desk.Page {
 		Filter:  request.Query("filter"),
 		Updated: time.Now().UTC(),
 	}
+}
+
+func invalidUser(user string) bool {
+	return user == "" || strings.ContainsAny(user, "/?#") || user == "." || user == ".."
 }
 
 func (controller Controller) Index(request *gin.Context) {
@@ -98,21 +103,17 @@ func (controller Controller) Index(request *gin.Context) {
 
 func (controller Controller) show(request *gin.Context, data desk.Page) {
 	plans := controller.Registry.Plans(data.User)
-	data.Count = len(plans)
-	cards, readError := service.Cards(plans, data.Filter, data.Search)
-	if readError != nil {
-		shortcuts.Failure(request, readError)
+	if data.Section != "activity" {
+		if readError := service.LoadRules(&data, plans); readError != nil {
+			shortcuts.Failure(request, readError)
+			return
+		}
+	}
+
+	if data.Section != "rules" && !controller.loadEvents(request, &data, plans) {
 		return
 	}
 
-	data.Cards = cards
-	events, loadError := service.Events(request.Request.Context(), controller.Store, data.User, plans, data.EventLimit())
-	if loadError != nil {
-		shortcuts.Failure(request, loadError)
-		return
-	}
-
-	data.Events = events
 	if request.GetHeader("HX-Request") == "true" && request.GetHeader("HX-History-Restore-Request") != "true" {
 		render(request, views.Workspace(data))
 		return
@@ -128,26 +129,39 @@ func (controller Controller) Profile(request *gin.Context) {
 func (controller Controller) Rules(request *gin.Context) {
 	data := page(request)
 	plans := controller.Registry.Plans(data.User)
-	data.Count = len(plans)
-	cards, readError := service.Cards(plans, data.Filter, data.Search)
-	if readError != nil {
+	revision := request.Query("revision")
+	if revision == service.Revision(plans) {
+		request.Status(http.StatusNoContent)
+		return
+	}
+
+	if readError := service.LoadRules(&data, plans); readError != nil {
 		shortcuts.Failure(request, readError)
 		return
 	}
 
-	data.Cards = cards
+	if revision != "" {
+		render(request, views.Rules(data))
+		return
+	}
+
 	render(request, views.RuleRows(data))
 }
 
 func (controller Controller) Activity(request *gin.Context) {
 	data := page(request)
-	plans := controller.Registry.Plans(data.User)
+	if controller.loadEvents(request, &data, controller.Registry.Plans(data.User)) {
+		render(request, views.Events(data))
+	}
+}
+
+func (controller Controller) loadEvents(request *gin.Context, data *desk.Page, plans []*rules.Plan) bool {
 	events, loadError := service.Events(request.Request.Context(), controller.Store, data.User, plans, data.EventLimit())
 	if loadError != nil {
 		shortcuts.Failure(request, loadError)
-		return
+		return false
 	}
 
 	data.Events = events
-	render(request, views.Events(data))
+	return true
 }

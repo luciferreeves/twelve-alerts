@@ -52,3 +52,41 @@ func TestWorkspace(t *testing.T) {
 		t.Errorf("missing or unsafe alert: %s", activity)
 	}
 }
+
+func TestWorkspaceRefresh(t *testing.T) {
+	server := testAPI(t)
+	const path = "/desk/one/rules?view=rules&revision="
+	server.request(t, http.MethodGet, path+"0", "", http.StatusNoContent)
+	server.request(t, http.MethodPost, createPath, threshold, http.StatusCreated)
+	fragment := server.request(t, http.MethodGet, path+"0", "", http.StatusOK)
+	if !strings.Contains(fragment, "Above ten") {
+		t.Fatal("new API rule missing from refreshed workspace")
+	}
+
+	_, field, found := strings.Cut(fragment, `name="revision" value="`)
+	revision, _, terminated := strings.Cut(field, `"`)
+	if !found || !terminated || revision == "" {
+		t.Fatal("missing rule revision")
+	}
+
+	server.request(t, http.MethodGet, path+revision, "", http.StatusNoContent)
+	first := server.engine.Registry.Plans("one")[0]
+	server.request(t, http.MethodDelete, createPath+"/"+first.ID, "", http.StatusNoContent)
+	server.request(t, http.MethodPost, createPath, strings.Replace(threshold, "Above ten", "Replacement", 1), http.StatusCreated)
+
+	for _, test := range []struct {
+		query string
+		want  string
+	}{
+		{"", "Replacement"},
+		{"&filter=Daily", "No matching rules"},
+		{"&filter=Stream&search=above+ten", "No matching rules"},
+		{"&filter=Stream&search=above", "Replacement"},
+		{"&filter=Stream&search=eval", "Replacement"},
+	} {
+		body := server.request(t, http.MethodGet, path+revision+test.query, "", http.StatusOK)
+		if !strings.Contains(body, test.want) {
+			t.Errorf("after replacement with %q, expected %q", test.query, test.want)
+		}
+	}
+}

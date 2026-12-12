@@ -6,22 +6,26 @@ import (
 )
 
 templ Activity(page desk.Page) {
-	<section class="surface activity" aria-label="Alert history">
-		<div class="surface-head">
-			<h2>Recent alerts</h2>
-			if page.Section=="overview" && len(page.Events)>0 {
-				@more(page, "activity")
-			} else {
-				<span class="pill live"><span class="dot"></span>Live</span>
-			}
-		</div>
-		<div class="activity-body" hx-get={ view(page, "/activity") } hx-trigger="every 4s" hx-swap="innerHTML" hx-sync="this:drop">
-			@Events(page)
-		</div>
+	<section class="surface activity" aria-label="Alert history" hx-get={ view(page, "/activity") } hx-trigger="every 4s" hx-sync="this:drop">
+		@Events(page)
 	</section>
 }
 
 templ Events(page desk.Page) {
+	<div class="surface-head">
+		<h2>Recent alerts</h2>
+		if page.Section=="overview" && len(page.Events)>0 {
+			@more(page, "activity")
+		} else {
+			<span class="pill live"><span class="dot"></span>Live</span>
+		}
+	</div>
+	<div class="activity-body">
+		@history(page)
+	</div>
+}
+
+templ history(page desk.Page) {
 	if len(page.Events)==0 {
 		<div class="empty">
 			<div class="radar">@icon("bell")</div>

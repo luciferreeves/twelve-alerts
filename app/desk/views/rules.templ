@@ -6,20 +6,31 @@ import (
 )
 
 templ Rules(page desk.Page) {
-	<section class="surface rules" aria-label="Active rules">
+	<section class="surface rules" id="rules" aria-label="Active rules">
+		<input
+			type="hidden"
+			name="revision"
+			value={ page.Revision }
+			hx-get={ view(page, "/rules") }
+			hx-trigger="every 4s"
+			hx-include="closest section"
+			hx-sync="#rules:drop"
+			hx-target="#rules"
+			hx-swap="outerHTML"
+		/>
 		<div class="surface-head">
 			<h2>Active rules <span class="counter">{ number(page.Count) }</span></h2>
 			if page.Section=="overview" && page.Count>0 {
 				@more(page, "rules")
 			}
 		</div>
-		if page.Section=="rules" || page.Count>5 {
-			<form class="filters" hx-get={ view(page, "/rules") } hx-trigger="input changed delay:200ms, change" hx-target="#rows" hx-sync="this:replace">
+		if page.ShowFilters() {
+			<form class="filters" hx-get={ view(page, "/rules") } hx-trigger="input changed delay:200ms, change" hx-target="#rows" hx-sync="#rules:replace">
 				<div class="search">
 					@icon("search")
-					<input type="search" placeholder="Search rules or symbols" aria-label="Search rules" name="search" value={ page.Search }/>
+					<input type="search" id="search" placeholder="Search rules or symbols" aria-label="Search rules" name="search" value={ page.Search }/>
 				</div>
-				<select name="filter" aria-label="Filter by rule type">
+				<select name="filter" id="filter" aria-label="Filter by rule type">
 					for _,label:=range []string{"All","Stream","Daily","News"} {
 						<option value={ label } selected?={ page.Filter==label }>{ label }</option>
 					}
@@ -51,18 +62,16 @@ templ RuleRows(page desk.Page) {
 		<div class="empty"><h3>No matching rules</h3><p>Try another name, ticker or rule type.</p></div>
 	} else {
 		<div class="rule-list" hx-target="#panel">
-			for index,card:=range page.Cards {
-				if page.Section!="overview" || index<5 {
-					<button class="rule-row" hx-get={ ruleURL(page, card.ID) }>
-						@badge(card.Symbols[0])
-						<span class="rule-copy">
-							<strong>{ card.Title() }</strong>
-							<small>{ join(card.Symbols) } · { card.Summary }</small>
-						</span>
-						<span class="pill"><span class="dot"></span>{ card.Category }</span>
-						@icon("next")
-					</button>
-				}
+			for _,card:=range page.Cards {
+				<button class="rule-row" id={ "rule-" + card.ID } hx-get={ ruleURL(page, card.ID) }>
+					@badge(card.Symbols[0])
+					<span class="rule-copy">
+						<strong>{ card.Title() }</strong>
+						<small>{ join(card.Symbols) } · { card.Summary }</small>
+					</span>
+					<span class="pill"><span class="dot"></span>{ card.Category }</span>
+					@icon("next")
+				</button>
 			}
 		</div>
 	}

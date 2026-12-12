@@ -8,20 +8,28 @@ import (
 	"alerts/app/rules"
 )
 
+const PreviewSize = 5
+
 type Page struct {
-	User    string
-	Section string
-	Cards   []Card
-	Events  []Event
-	Filter  string
-	Search  string
-	Error   string
-	Count   int
-	Updated time.Time
+	User     string
+	Section  string
+	Cards    []Card
+	Events   []Event
+	Filter   string
+	Search   string
+	Error    string
+	Count    int
+	Revision string
+	Updated  time.Time
 }
 
 func (page Page) Path() string {
 	return "/desk/" + url.PathEscape(page.User)
+}
+
+func (page Page) ShowFilters() bool {
+	return page.Section == "rules" || page.Count > PreviewSize ||
+		page.Search != "" || page.Filter != "" && page.Filter != "All"
 }
 
 func (page Page) Link(section string) string {
@@ -91,5 +99,5 @@ func (page Page) EventLimit() int {
 		return 200
 	}
 
-	return 5
+	return PreviewSize
 }

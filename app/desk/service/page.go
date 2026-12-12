@@ -16,25 +16,44 @@ import (
 	"gorm.io/gorm"
 )
 
-func Cards(plans []*rules.Plan, filter, query string) ([]desk.Card, error) {
-	result := make([]desk.Card, 0, len(plans))
+func Revision(plans []*rules.Plan) string {
+	if len(plans) == 0 {
+		return "0"
+	}
+
+	return fmt.Sprintf("%d-%s", len(plans), plans[len(plans)-1].ID)
+}
+
+func LoadRules(page *desk.Page, plans []*rules.Plan) error {
+	page.Count = len(plans)
+	page.Revision = Revision(plans)
+	page.Cards = nil
+	query := strings.ToLower(page.Search)
+
 	for _, plan := range slices.Backward(plans) {
 		card, describeError := desk.Describe(plan)
 		if describeError != nil {
-			return nil, describeError
+			return describeError
 		}
 
-		if filter != "" && filter != "All" && card.Category != filter {
+		if page.Filter != "" && page.Filter != "All" && card.Category != page.Filter {
 			continue
 		}
 
-		search := card.Title() + " " + strings.Join(card.Symbols, " ") + " " + card.Summary
-		if query == "" || strings.Contains(strings.ToLower(search), strings.ToLower(query)) {
-			result = append(result, card)
+		if query != "" {
+			search := card.Title() + " " + strings.Join(card.Symbols, " ") + " " + card.Summary
+			if !strings.Contains(strings.ToLower(search), query) {
+				continue
+			}
+		}
+
+		page.Cards = append(page.Cards, card)
+		if page.Section == "overview" && len(page.Cards) == desk.PreviewSize {
+			break
 		}
 	}
 
-	return result, nil
+	return nil
 }
 
 func Events(ctx context.Context, store *gorm.DB, user string, plans []*rules.Plan, limit int) ([]desk.Event, error) {

@@ -37,7 +37,7 @@
 
   function background(event) {
     const source = event.detail.elt;
-    return source.matches(".activity-body,#market");
+    return source.matches(".activity,#market,input[name=revision]");
   }
 
   document.addEventListener("htmx:beforeRequest", (event) => {
@@ -59,7 +59,7 @@
   document.addEventListener("htmx:beforeSwap", (event) => {
     const target = event.detail.target;
     if (
-      target?.matches(".activity-body") &&
+      target?.matches(".activity") &&
       event.detail.serverResponse === target.innerHTML
     ) {
       event.detail.shouldSwap = false;
