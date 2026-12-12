@@ -11,7 +11,9 @@ import (
 
 	"alerts/config"
 	"alerts/database"
+	"alerts/market"
 	"alerts/router"
+	"alerts/services/daily"
 	"alerts/services/rules"
 	"alerts/utils/logger"
 
@@ -47,9 +49,15 @@ func serve(command *cobra.Command, arguments []string) (result error) {
 		return restoreError
 	}
 
+	client := market.New(settings, store)
+	go client.Prune(parent)
+	history := daily.Service{
+		Client: client,
+	}
+
 	server := &http.Server{
 		Addr:              net.JoinHostPort(settings.Address, strconv.Itoa(settings.Port)),
-		Handler:           router.Initialize(registry),
+		Handler:           router.Initialize(registry, history),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       90 * time.Second,

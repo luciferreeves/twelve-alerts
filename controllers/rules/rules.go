@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"alerts/models"
+	"alerts/services/daily"
 	service "alerts/services/rules"
 	"alerts/utils/shortcuts"
 
@@ -13,6 +14,7 @@ import (
 
 type Controller struct {
 	Registry *service.Registry
+	Daily    daily.Service
 }
 
 func (controller Controller) Create(request *gin.Context) {
