@@ -1,11 +1,11 @@
 root = "."
-tmp_dir = "bin"
+tmp_dir = "bin/air"
 
 [build]
 entrypoint = ["./bin/alerts"]
 cmd = "make generate build"
 include_ext = ["go", "templ", "css", "js", "svg"]
-exclude_regex = ["app/desk/views/.*[.]go$"]
+exclude_unchanged = true
 exclude_dir = ["bin", "data", "bigdamage", ".git"]
 delay = 500
 stop_on_error = true
