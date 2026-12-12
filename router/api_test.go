@@ -16,6 +16,7 @@ import (
 )
 
 type api struct {
+	engine  *stream.Engine
 	handler http.Handler
 	close   func() error
 }
@@ -50,6 +51,7 @@ func openAPI(t *testing.T, path string) api {
 	}
 
 	return api{
+		engine:  engine,
 		handler: Initialize(engine, daily.Service{}),
 		close:   handle.Close,
 	}

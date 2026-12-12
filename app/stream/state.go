@@ -7,7 +7,8 @@ import (
 )
 
 type State struct {
-	Symbol string `gorm:"primaryKey"`
+	Symbol string             `gorm:"primaryKey"`
+	Open   map[string]*Candle `gorm:"serializer:json"`
 	Last   time.Time
 	Minute time.Time
 	Values rules.Values    `gorm:"serializer:json"`

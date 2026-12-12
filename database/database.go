@@ -58,6 +58,7 @@ func initialize(store *gorm.DB) error {
 		&market.Budget{},
 		&alerts.Alert{},
 		&stream.State{},
+		&stream.Series{},
 	)
 	if migrationError != nil {
 		return fmt.Errorf("migrate persistent state: %w", migrationError)

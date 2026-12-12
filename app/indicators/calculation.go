@@ -1,6 +1,9 @@
 package indicators
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 type Calculator struct {
 	Window   window
@@ -8,6 +11,11 @@ type Calculator struct {
 	Slow     average
 	Signal   average
 	Strength strength
+}
+
+func (calculator Calculator) Clone() *Calculator {
+	calculator.Window.Prices = slices.Clone(calculator.Window.Prices)
+	return &calculator
 }
 
 func (calculator *Calculator) Push(definition Definition, price float64) (float64, bool) {

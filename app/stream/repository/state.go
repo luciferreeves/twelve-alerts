@@ -7,10 +7,15 @@ import (
 	"alerts/app/stream"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
-func Load(transaction *gorm.DB, symbols []string) (map[string]*stream.State, error) {
+type Batch struct {
+	States      map[string]*stream.State
+	transaction *gorm.DB
+	changes     map[key]*stream.Series
+}
+
+func Load(transaction *gorm.DB, symbols []string) (*Batch, error) {
 	states := make(map[string]*stream.State, len(symbols))
 
 	for batch := range slices.Chunk(symbols, 500) {
@@ -33,22 +38,9 @@ func Load(transaction *gorm.DB, symbols []string) (map[string]*stream.State, err
 		}
 	}
 
-	return states, nil
-}
-
-func Save(transaction *gorm.DB, states map[string]*stream.State) error {
-	records := make([]*stream.State, 0, len(states))
-	for _, record := range states {
-		records = append(records, record)
-	}
-
-	saveError := transaction.
-		Clauses(clause.OnConflict{UpdateAll: true}).
-		Create(&records).Error
-
-	if saveError != nil {
-		return fmt.Errorf("save tick state: %w", saveError)
-	}
-
-	return nil
+	return &Batch{
+		States:      states,
+		transaction: transaction,
+		changes:     make(map[key]*stream.Series),
+	}, nil
 }

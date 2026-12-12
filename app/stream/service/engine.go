@@ -42,9 +42,14 @@ func (engine *Engine) Process(ctx context.Context, ticks []stream.Tick) error {
 
 	return engine.Registry.Read(func(index registry.Index) error {
 		return engine.Store.WithContext(ctx).Transaction(func(transaction *gorm.DB) error {
-			states, loadError := repository.Load(transaction, collections.Unique(symbols))
+			batch, loadError := repository.Load(transaction, collections.Unique(symbols))
 			if loadError != nil {
 				return loadError
+			}
+
+			groups := make(map[string]stream.Intervals, len(batch.States))
+			for symbol := range batch.States {
+				groups[symbol] = stream.Group(index.ForSymbol(symbol))
 			}
 
 			pending := make([]alerts.Alert, 0)
@@ -53,7 +58,7 @@ func (engine *Engine) Process(ctx context.Context, ticks []stream.Tick) error {
 					return cancelError
 				}
 
-				state := states[tick.Symbol]
+				state := batch.States[tick.Symbol]
 				if tick.Minute.IsZero() && tick.Timestamp.Before(state.Last) {
 					return OutOfOrder{
 						Index: position,
@@ -61,7 +66,7 @@ func (engine *Engine) Process(ctx context.Context, ticks []stream.Tick) error {
 					}
 				}
 
-				fired, processError := advance(state, tick, index.ForSymbol(tick.Symbol))
+				fired, processError := advance(batch, state, tick, index.ForSymbol(tick.Symbol), groups[tick.Symbol])
 				if processError != nil {
 					return processError
 				}
@@ -69,7 +74,7 @@ func (engine *Engine) Process(ctx context.Context, ticks []stream.Tick) error {
 				pending = append(pending, fired...)
 			}
 
-			if saveError := repository.Save(transaction, states); saveError != nil {
+			if saveError := batch.Save(); saveError != nil {
 				return saveError
 			}
 

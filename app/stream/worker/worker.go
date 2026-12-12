@@ -32,6 +32,10 @@ func (worker *Worker) Run(ctx context.Context) error {
 		return worker.reconnect(parent, queue)
 	})
 
+	group.Go(func() error {
+		return worker.warm(parent)
+	})
+
 	return group.Wait()
 }
 
