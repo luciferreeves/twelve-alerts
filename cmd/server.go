@@ -11,7 +11,9 @@ import (
 
 	daily "alerts/app/daily/service"
 	market "alerts/app/market/service"
+	news "alerts/app/news/service"
 	rules "alerts/app/rules/service"
+	polling "alerts/app/rules/worker"
 	stream "alerts/app/stream/service"
 	"alerts/app/stream/worker"
 	"alerts/config"
@@ -82,8 +84,22 @@ func serve(command *cobra.Command, arguments []string) (result error) {
 			Address: settings.StreamURL,
 		}
 
+		headlines := polling.Poller{
+			Registry: registry,
+			Period:   news.Period,
+			Source: news.Service{
+				Registry: registry,
+				Client:   client,
+				Store:    store,
+			},
+		}
+
 		group.Go(func() error {
 			return prices.Run(ctx)
+		})
+
+		group.Go(func() error {
+			return headlines.Run(ctx)
 		})
 	} else {
 		logger.Warnf(LogPrefix, "Set TWELVE_DATA_API_KEY to enable live market data")

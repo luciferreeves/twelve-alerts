@@ -8,6 +8,7 @@ import (
 	"alerts/app/alerts"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func Save(transaction *gorm.DB, records []alerts.Alert) error {
@@ -20,6 +21,15 @@ func Save(transaction *gorm.DB, records []alerts.Alert) error {
 	}
 
 	return nil
+}
+
+func SaveOnce(store *gorm.DB, records []alerts.Alert) error {
+	conflict := clause.OnConflict{
+		Columns:   []clause.Column{{Name: "id"}},
+		DoNothing: true,
+	}
+
+	return Save(store.Clauses(conflict), records)
 }
 
 func List(ctx context.Context, store *gorm.DB, userID string, since time.Time) ([]alerts.Alert, error) {
