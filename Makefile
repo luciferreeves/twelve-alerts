@@ -1,6 +1,6 @@
 BINARY_NAME = alerts
 BUILD_PATH = bin/$(BINARY_NAME)
-MAIN_PATH = ./$(BINARY_NAME)
+MAIN_PATH = .
 
 ifeq ($(OS),Windows_NT)
 BUILD_PATH = bin/$(BINARY_NAME).exe
