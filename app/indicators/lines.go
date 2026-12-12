@@ -36,7 +36,7 @@ func (calculator *Calculator) bands(definition Definition, price float64) (float
 	window := &calculator.Window
 	window.add(price, period)
 
-	middle := window.Sum / count
+	middle := window.total() / count
 
 	switch definition.Parameters.Get("ma_type") {
 	case "EMA":

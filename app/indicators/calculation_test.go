@@ -90,3 +90,47 @@ func TestWindowStaysBounded(t *testing.T) {
 		t.Fatalf("stored %d prices for a three-period window", size)
 	}
 }
+
+func TestIdenticalWindowsHaveIdenticalAverages(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		output string
+	}{
+		{"sma", "sma"},
+		{"bbands", "middle_band"},
+	} {
+		t.Run(test.output, func(t *testing.T) {
+			definition := testDefinition(t, test.name, test.output)
+			var short, long Calculator
+			for index := range 100 {
+				long.Push(definition, 97.13+float64(index)*0.00271)
+			}
+
+			var left, right float64
+			for _, price := range []float64{100.86991, 100.21505, 105.93696} {
+				left, _ = short.Push(definition, price)
+				right, _ = long.Push(definition, price)
+			}
+
+			if left != right {
+				t.Errorf("the same prices produced unequal averages %.17g and %.17g", left, right)
+			}
+		})
+	}
+}
+
+func TestInitialEMAEqualsSMA(t *testing.T) {
+	simple := testDefinition(t, "sma", "sma")
+	exponential := testDefinition(t, "ema", "ema")
+	var sma, ema Calculator
+	var left, right float64
+
+	for _, price := range []float64{94.6473, 100.5006, 98.07415} {
+		left, _ = sma.Push(simple, price)
+		right, _ = ema.Push(exponential, price)
+	}
+
+	if left != right {
+		t.Fatalf("initial EMA %.17g differs from SMA %.17g", right, left)
+	}
+}

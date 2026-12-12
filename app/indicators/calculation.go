@@ -29,7 +29,7 @@ func (calculator *Calculator) step(definition Definition, price float64) (float6
 	switch definition.Name {
 	case "sma":
 		calculator.Window.add(price, period)
-		return calculator.Window.Sum / float64(period), len(calculator.Window.Prices) == period
+		return calculator.Window.total() / float64(period), len(calculator.Window.Prices) == period
 	case "ema":
 		return calculator.Fast.update(price, period)
 	case "rsi":
