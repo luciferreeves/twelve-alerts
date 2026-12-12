@@ -49,7 +49,7 @@ func initialize(store *gorm.DB) error {
 		}
 	}
 
-	if migrationError := store.AutoMigrate(&models.Rule{}); migrationError != nil {
+	if migrationError := store.AutoMigrate(&models.Rule{}, &models.Response{}, &models.Budget{}); migrationError != nil {
 		return fmt.Errorf("migrate persistent state: %w", migrationError)
 	}
 
