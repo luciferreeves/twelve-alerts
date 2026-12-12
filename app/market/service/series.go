@@ -15,6 +15,11 @@ import (
 
 type Row map[string]any
 
+type Day struct {
+	Values   Row
+	ClosedAt time.Time
+}
+
 type Series struct {
 	Metadata Metadata `json:"meta"`
 	Values   []Row    `json:"values"`
@@ -40,13 +45,13 @@ func (client *Client) Series(ctx context.Context, endpoint, symbol string, param
 	return series, nil
 }
 
-func (client *Client) Daily(ctx context.Context, symbol, endpoint string, parameters url.Values, count int) (map[string]Row, error) {
+func (client *Client) Daily(ctx context.Context, symbol, endpoint string, parameters url.Values, count int) (map[string]Day, error) {
 	query := make(url.Values)
 	maps.Copy(query, parameters)
 	query.Set("interval", indicators.Day)
 	query.Set("order", "desc")
 
-	rows := make(map[string]Row)
+	rows := make(map[string]Day)
 	now := time.Now().UTC()
 
 	for len(rows) < count {
@@ -69,8 +74,12 @@ func (client *Client) Daily(ctx context.Context, symbol, endpoint string, parame
 				first = date
 			}
 
-			if !now.Before(page.Metadata.closeOn(date)) {
-				rows[row.Date()] = row
+			closedAt := page.Metadata.closeOn(date)
+			if !now.Before(closedAt) {
+				rows[row.Date()] = Day{
+					Values:   row,
+					ClosedAt: closedAt,
+				}
 			}
 		}
 

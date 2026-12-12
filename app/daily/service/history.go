@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"time"
 
 	market "alerts/app/market/service"
 	"alerts/app/rules"
@@ -18,8 +19,9 @@ type Service struct {
 }
 
 type Candle struct {
-	Date   string
-	Values rules.Values
+	Date     string
+	ClosedAt time.Time
+	Values   rules.Values
 }
 
 func (service Service) History(ctx context.Context, plan *rules.Plan, symbol string, count int) ([]Candle, error) {
@@ -35,13 +37,14 @@ func (service Service) History(ctx context.Context, plan *rules.Plan, symbol str
 
 	candles := make([]Candle, 0, len(dates))
 	for _, date := range dates {
-		price, valid := numbers.Parse(prices[date]["close"])
+		price, valid := numbers.Parse(prices[date].Values["close"])
 		if !valid {
 			continue
 		}
 
 		candles = append(candles, Candle{
-			Date: date,
+			Date:     date,
+			ClosedAt: prices[date].ClosedAt,
 			Values: rules.Values{
 				rules.Price: price,
 			},
@@ -63,7 +66,7 @@ func (service Service) join(ctx context.Context, plan *rules.Plan, symbol string
 	group, parent := errgroup.WithContext(ctx)
 	group.SetLimit(6)
 	fields := make(rules.Values)
-	series := make(map[string]map[string]market.Row)
+	series := make(map[string]map[string]market.Day)
 	var mutex sync.Mutex
 
 	for source, paths := range plan.Fields {
@@ -104,7 +107,7 @@ func (service Service) join(ctx context.Context, plan *rules.Plan, symbol string
 		maps.Copy(candle.Values, fields)
 
 		for key, indicator := range plan.Indicators {
-			value := series[key][candle.Date][indicator.Output]
+			value := series[key][candle.Date].Values[indicator.Output]
 			if number, present := numbers.Parse(value); present {
 				candle.Values[key] = number
 			}

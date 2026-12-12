@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"alerts/app/alerts"
+	"alerts/app/daily"
 	"alerts/app/market"
 	"alerts/app/rules"
 	"alerts/app/stream"
@@ -57,6 +58,7 @@ func initialize(store *gorm.DB) error {
 		&market.Response{},
 		&market.Budget{},
 		&alerts.Alert{},
+		&daily.Progress{},
 		&stream.State{},
 		&stream.Series{},
 	)

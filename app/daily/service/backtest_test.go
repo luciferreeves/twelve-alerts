@@ -9,12 +9,12 @@ import (
 
 func TestBacktestWindow(t *testing.T) {
 	history := []Candle{
-		{"2026-10-29", rules.Values{rules.Price: 9}},
-		{"2026-10-30", rules.Values{rules.Price: 10}},
-		{"2026-11-02", rules.Values{rules.Price: 11}},
-		{"2026-11-03", rules.Values{rules.Price: 11}},
-		{"2026-11-04", rules.Values{rules.Price: 8}},
-		{"2026-11-05", rules.Values{rules.Price: 12}},
+		{Date: "2026-10-29", Values: rules.Values{rules.Price: 9}},
+		{Date: "2026-10-30", Values: rules.Values{rules.Price: 10}},
+		{Date: "2026-11-02", Values: rules.Values{rules.Price: 11}},
+		{Date: "2026-11-03", Values: rules.Values{rules.Price: 11}},
+		{Date: "2026-11-04", Values: rules.Values{rules.Price: 8}},
+		{Date: "2026-11-05", Values: rules.Values{rules.Price: 12}},
 	}
 
 	cases := []struct {
