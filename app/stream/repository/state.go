@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"alerts/app/alerts"
 	"alerts/app/stream"
 
 	"gorm.io/gorm"
@@ -13,6 +14,7 @@ type Batch struct {
 	States      map[string]*stream.State
 	transaction *gorm.DB
 	changes     map[key]*stream.Series
+	pending     []alerts.Alert
 }
 
 func Load(transaction *gorm.DB, symbols []string) (*Batch, error) {

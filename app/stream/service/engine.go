@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"alerts/app/alerts"
-	history "alerts/app/alerts/repository"
 	registry "alerts/app/rules/service"
 	"alerts/app/stream"
 	"alerts/app/stream/repository"
@@ -52,7 +50,6 @@ func (engine *Engine) Process(ctx context.Context, ticks []stream.Tick) error {
 				groups[symbol] = stream.Group(index.ForSymbol(symbol))
 			}
 
-			pending := make([]alerts.Alert, 0)
 			for position, tick := range ticks {
 				if cancelError := ctx.Err(); cancelError != nil {
 					return cancelError
@@ -66,19 +63,13 @@ func (engine *Engine) Process(ctx context.Context, ticks []stream.Tick) error {
 					}
 				}
 
-				fired, processError := advance(batch, state, tick, index.ForSymbol(tick.Symbol), groups[tick.Symbol])
-				if processError != nil {
+				plans := index.ForSymbol(tick.Symbol)
+				if processError := advance(batch, state, tick, plans, groups[tick.Symbol]); processError != nil {
 					return processError
 				}
-
-				pending = append(pending, fired...)
 			}
 
-			if saveError := batch.Save(); saveError != nil {
-				return saveError
-			}
-
-			return history.Save(transaction, pending)
+			return batch.Save()
 		})
 	})
 }

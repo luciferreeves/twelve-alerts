@@ -7,17 +7,16 @@ import (
 	"alerts/app/stream/repository"
 )
 
-func advance(batch *repository.Batch, state *stream.State, tick stream.Tick, plans []*rules.Plan, groups stream.Intervals) ([]alerts.Alert, error) {
+func advance(batch *repository.Batch, state *stream.State, tick stream.Tick, plans []*rules.Plan, groups stream.Intervals) error {
 	if tick.Bucket().Before(state.Minute) {
-		return nil, correct(batch, state, tick, groups)
+		return correct(batch, state, tick, groups)
 	}
 
 	current, updateError := updateCandles(batch, state, tick, groups)
 	if updateError != nil {
-		return nil, updateError
+		return updateError
 	}
 
-	var records []alerts.Alert
 	active := make(map[string]bool)
 
 	for _, plan := range plans {
@@ -36,17 +35,19 @@ func advance(batch *repository.Batch, state *stream.State, tick stream.Tick, pla
 
 		record, createError := alerts.New(plan, tick.Symbol, tick.Timestamp, operands(plan, current))
 		if createError != nil {
-			return nil, createError
+			return createError
 		}
 
-		records = append(records, record)
+		if saveError := batch.Record(record); saveError != nil {
+			return saveError
+		}
 	}
 
 	state.Last = tick.Timestamp
 	state.Minute = tick.Bucket()
 	state.Values = current
 	state.Active = active
-	return records, nil
+	return nil
 }
 
 func operands(plan *rules.Plan, current rules.Values) rules.Values {

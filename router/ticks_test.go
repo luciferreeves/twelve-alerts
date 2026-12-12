@@ -99,6 +99,38 @@ func TestRestart(t *testing.T) {
 	}
 }
 
+func TestAlertBatchesRollBackTogether(t *testing.T) {
+	server := testAPI(t)
+	server.request(t, http.MethodPost, createPath, threshold, http.StatusCreated)
+
+	count := server.engine.Store.CreateBatchSize*2 + 1
+	ticks := make([]string, count*2)
+	start := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+	for index := range ticks {
+		when := start.Add(time.Duration(index) * time.Millisecond)
+		ticks[index] = fmt.Sprintf(`{"symbol":"EVAL:A","price":%d,"timestamp":"%s"}`, 10+index%2, when.Format(time.RFC3339Nano))
+	}
+
+	rejected := `{"ticks":[` + strings.Join(ticks, ",") + "," + ticks[0] + `]}`
+	server.request(t, http.MethodPost, evalPath, rejected, http.StatusBadRequest)
+	if records := server.alerts(t, "one", ""); len(records) != 0 {
+		t.Fatalf("rejected request left %d persisted alerts", len(records))
+	}
+
+	server.accept(t, ticks...)
+	records := server.alerts(t, "one", "")
+	if len(records) != count {
+		t.Fatalf("retry delivered %d alerts, want %d", len(records), count)
+	}
+
+	for index, alert := range records {
+		expected := start.Add(time.Duration(index*2+1) * time.Millisecond)
+		if !alert.TriggeredAt.Equal(expected) {
+			t.Fatalf("alert %d fired at %s, want %s", index, alert.TriggeredAt, expected)
+		}
+	}
+}
+
 func TestInvalidBatches(t *testing.T) {
 	server := testAPI(t)
 	cases := []string{
