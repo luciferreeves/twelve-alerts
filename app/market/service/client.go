@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,6 +29,8 @@ type Client struct {
 }
 
 type Expiry func(time.Time, []byte) time.Time
+
+var errCanceledOwner = errors.New("owner of shared market request canceled")
 
 func New(settings config.Settings, store *gorm.DB) *Client {
 	transport := &http.Client{
@@ -63,25 +66,44 @@ func (client *Client) Fetch(ctx context.Context, endpoint, symbol string, parame
 		"symbol": {symbol},
 	}
 
-	for key, values := range parameters {
-		query[key] = values
-	}
+	maps.Copy(query, parameters)
 
 	path := "/" + endpoint + "?" + query.Encode()
-	results := client.pending.DoChan(path, func() (any, error) {
-		return client.load(ctx, path, expires)
-	})
-
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case result := <-results:
-		if result.Err != nil {
-			return nil, fmt.Errorf("fetch %s for %s: %w", endpoint, symbol, result.Err)
-		}
-
-		return result.Val.([]byte), nil
+	body, loadError := client.shared(ctx, path, expires)
+	if loadError != nil {
+		return nil, fmt.Errorf("fetch %s for %s: %w", endpoint, symbol, loadError)
 	}
+
+	return body, nil
+}
+
+func (client *Client) shared(ctx context.Context, path string, expires Expiry) ([]byte, error) {
+	for ctx.Err() == nil {
+		results := client.pending.DoChan(path, func() (any, error) {
+			body, loadError := client.load(ctx, path, expires)
+			if loadError != nil && ctx.Err() != nil {
+				return nil, errCanceledOwner
+			}
+
+			return body, loadError
+		})
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case result := <-results:
+			if errors.Is(result.Err, errCanceledOwner) {
+				continue
+			}
+			if result.Err != nil {
+				return nil, result.Err
+			}
+
+			return result.Val.([]byte), nil
+		}
+	}
+
+	return nil, ctx.Err()
 }
 
 func (client *Client) load(ctx context.Context, path string, expires Expiry) ([]byte, error) {

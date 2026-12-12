@@ -120,6 +120,61 @@ func TestCreditLimit(t *testing.T) {
 	})
 }
 
+func TestSharedRequestSurvivesCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var calls atomic.Int32
+		client := newClient(t, func(request *http.Request) string {
+			if calls.Add(1) == 1 {
+				<-request.Context().Done()
+				return ""
+			}
+
+			return `{"earnings":[{"actual":2.5}]}`
+		})
+
+		owner, cancel := context.WithCancel(t.Context())
+		defer cancel()
+
+		fetch := func(ctx context.Context) error {
+			paths := []string{"earnings.0.actual"}
+			fields, fetchError := client.Fields(ctx, "TEST", "earnings", paths)
+			if fetchError == nil && fields["earnings.earnings.0.actual"] != 2.5 {
+				t.Errorf("unexpected result %v", fields)
+			}
+
+			return fetchError
+		}
+
+		first := make(chan error, 1)
+		go func() {
+			first <- fetch(owner)
+		}()
+		synctest.Wait()
+
+		waiting := make(chan error, 10)
+		for range cap(waiting) {
+			go func() {
+				waiting <- fetch(t.Context())
+			}()
+		}
+		synctest.Wait()
+		cancel()
+
+		if fetchError := <-first; !errors.Is(fetchError, context.Canceled) {
+			t.Fatalf("owner got %v, want cancellation", fetchError)
+		}
+		for range cap(waiting) {
+			if fetchError := <-waiting; fetchError != nil {
+				t.Errorf("waiting caller failed: %v", fetchError)
+			}
+		}
+
+		if calls.Load() != 2 {
+			t.Fatalf("got %d calls, want one canceled and one shared", calls.Load())
+		}
+	})
+}
+
 func TestMinuteBoundary(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var calls atomic.Int32
