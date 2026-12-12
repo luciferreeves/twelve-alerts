@@ -3,7 +3,6 @@ package stream
 import (
 	"alerts/app/indicators"
 	"alerts/app/rules"
-	"time"
 )
 
 type Definitions map[string]indicators.Definition
@@ -32,14 +31,6 @@ func (groups Intervals) Add(plan *rules.Plan) {
 
 		groups[definition.Interval][key] = definition
 	}
-}
-
-func (definitions Definitions) Duration() time.Duration {
-	for _, definition := range definitions {
-		return definition.Duration()
-	}
-
-	return 0
 }
 
 func (definitions Definitions) Lookback() int {

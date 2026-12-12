@@ -22,10 +22,6 @@ type Definition struct {
 
 var validName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-func (definition Definition) Duration() time.Duration {
-	return Duration(definition.Interval)
-}
-
 func Duration(interval string) time.Duration {
 	return intervals[interval]
 }

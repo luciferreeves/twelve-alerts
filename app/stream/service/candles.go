@@ -3,6 +3,7 @@ package service
 import (
 	"maps"
 
+	"alerts/app/indicators"
 	"alerts/app/rules"
 	"alerts/app/stream"
 	"alerts/app/stream/repository"
@@ -26,7 +27,7 @@ func updateCandles(batch *repository.Batch, state *stream.State, tick stream.Tic
 	}
 
 	for interval, definitions := range groups {
-		duration := definitions.Duration()
+		duration := indicators.Duration(interval)
 		open := state.Open[interval]
 		bucket := tick.Bucket().Truncate(duration).Unix()
 

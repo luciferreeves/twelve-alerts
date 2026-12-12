@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"alerts/app/indicators"
 	"alerts/app/rules"
 	registry "alerts/app/rules/service"
 	"alerts/app/stream"
@@ -39,7 +40,7 @@ func (engine *Engine) Warm(ctx context.Context, symbol, interval string, history
 				state.Values = make(rules.Values)
 			}
 
-			before := at.Truncate(definitions.Duration()).Unix()
+			before := at.Truncate(indicators.Duration(interval)).Unix()
 			if open := state.Open[interval]; open != nil {
 				before = min(before, open.Start)
 			}

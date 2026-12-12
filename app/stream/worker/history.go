@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"alerts/app/indicators"
 	market "alerts/app/market/service"
 	"alerts/app/stream"
 )
@@ -14,7 +15,7 @@ type seriesKey struct {
 }
 
 func (worker *Worker) seed(ctx context.Context, key seriesKey, definitions stream.Definitions) error {
-	duration := definitions.Duration()
+	duration := indicators.Duration(key.interval)
 	lookback := min(market.MaximumPage, definitions.Lookback())
 	size := min(market.MaximumPage, max(800, 20*lookback))
 
