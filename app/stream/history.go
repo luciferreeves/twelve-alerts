@@ -8,20 +8,16 @@ import (
 )
 
 func (series *Series) Warm(history []Candle, before int64, definitions Definitions, values rules.Values) {
-	first, last := before, before
-	if len(series.Candles) > 0 {
-		first = series.Candles[0].Start
-		last = series.Candles[len(series.Candles)-1].Start
-	}
-
-	seeded := make(map[int64]int)
+	positions := make(map[int64]int, len(series.Candles))
 	for index, candle := range series.Candles {
-		if candle.Seeded {
-			seeded[candle.Start] = index
-		}
+		positions[candle.Start] = index
 	}
 
-	var earlier, recent []Candle
+	earliest := before
+	if len(series.Candles) > 0 {
+		earliest = series.Candles[0].Start
+	}
+
 	extend := len(series.Candles) < max(correctionWindow, definitions.Lookback())
 	for _, candle := range history {
 		if candle.Start >= before {
@@ -29,29 +25,28 @@ func (series *Series) Warm(history []Candle, before int64, definitions Definitio
 		}
 
 		candle.Seeded = true
-		index, replace := seeded[candle.Start]
-		switch {
-		case replace:
-			series.Candles[index] = candle
-		case extend && candle.Start < first:
-			earlier = append(earlier, candle)
-		case candle.Start > last:
-			recent = append(recent, candle)
+		if index, found := positions[candle.Start]; found {
+			if series.Candles[index].Seeded {
+				series.Candles[index] = candle
+			}
+			continue
 		}
+
+		if candle.Start < earliest {
+			if !extend {
+				continue
+			}
+
+			series.Calculators = nil
+		}
+
+		positions[candle.Start] = len(series.Candles)
+		series.Candles = append(series.Candles, candle)
 	}
 
-	if len(earlier) > 0 {
-		slices.SortFunc(earlier, chronological)
-		series.Candles = append(earlier, series.Candles...)
-		series.Calculators = nil
-	}
-
-	slices.SortFunc(recent, chronological)
-	series.Candles = append(series.Candles, recent...)
+	slices.SortFunc(series.Candles, func(left, right Candle) int {
+		return cmp.Compare(left.Start, right.Start)
+	})
 	series.initialize(definitions, values, true)
 	series.trim(definitions)
-}
-
-func chronological(left, right Candle) int {
-	return cmp.Compare(left.Start, right.Start)
 }

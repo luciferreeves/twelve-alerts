@@ -137,3 +137,37 @@ func TestWarmAcceptsProviderRevisionsUntilStreamCorrection(t *testing.T) {
 		t.Fatalf("overwrote or duplicated a live close: %v", series.Candles)
 	}
 }
+
+func TestWarmRepairsGapsBetweenLocalCloses(t *testing.T) {
+	definition := simpleAverage(t)
+	definitions := Definitions{definition.Key: definition}
+	values := make(rules.Values)
+	var series Series
+
+	for index := range correctionWindow {
+		series.Append(Candle{Start: int64(index * 60), Close: 10}, definitions, values)
+	}
+	next := int64(correctionWindow * 60)
+	series.Append(Candle{Start: next + 180, Close: 24}, definitions, values)
+	history := []Candle{
+		{Start: next + 240, Close: 150},
+		{Start: next + 180, Close: 99},
+		{Start: next + 120, Close: 20},
+		{Start: next + 120, Close: 20},
+		{Start: next, Close: 14},
+	}
+	for range 2 {
+		series.Warm(history, next+240, definitions, values)
+	}
+
+	if values[definition.Key] != 22 || len(series.Candles) != correctionWindow {
+		t.Fatalf("recovered average %v from %d candles", values[definition.Key], len(series.Candles))
+	}
+
+	latest := series.Candles[len(series.Candles)-3:]
+	for index, start := range []int64{next, next + 120, next + 180} {
+		if latest[index].Start != start {
+			t.Fatalf("expected only reported candles, got %+v", latest)
+		}
+	}
+}
