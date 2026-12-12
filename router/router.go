@@ -1,16 +1,18 @@
 package router
 
 import (
+	alertcontroller "alerts/app/alerts/controller"
 	historycontroller "alerts/app/daily/controller"
 	daily "alerts/app/daily/service"
 	rules "alerts/app/rules/controller"
-	"alerts/app/rules/service"
+	streamcontroller "alerts/app/stream/controller"
+	stream "alerts/app/stream/service"
 	"alerts/middleware"
 
 	"github.com/gin-gonic/gin"
 )
 
-func Initialize(registry *service.Registry, history daily.Service) *gin.Engine {
+func Initialize(engine *stream.Engine, history daily.Service) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	application := gin.New()
 	application.HandleMethodNotAllowed = true
@@ -18,15 +20,18 @@ func Initialize(registry *service.Registry, history daily.Service) *gin.Engine {
 	middleware.Initialize(application)
 
 	rulesController := rules.Controller{
-		Registry: registry,
+		Registry: engine.Registry,
 	}
 
 	dailyController := historycontroller.Controller{
-		Registry: registry,
+		Registry: engine.Registry,
 		Daily:    history,
 	}
 
+	application.POST("/eval/ticks", streamcontroller.Ingest(engine))
+
 	users := application.Group("/users/:user_id")
+	users.GET("/alerts", alertcontroller.List(engine.Store))
 	users.POST("/rules", rulesController.Create)
 	users.GET("/rules", rulesController.List)
 	users.GET("/rules/:rule_id/backtest", dailyController.Backtest)

@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 
+	"alerts/app/alerts"
 	"alerts/app/market"
 	"alerts/app/rules"
+	"alerts/app/stream"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -50,7 +52,14 @@ func initialize(store *gorm.DB) error {
 		}
 	}
 
-	if migrationError := store.AutoMigrate(&rules.Rule{}, &market.Response{}, &market.Budget{}); migrationError != nil {
+	migrationError := store.AutoMigrate(
+		&rules.Rule{},
+		&market.Response{},
+		&market.Budget{},
+		&alerts.Alert{},
+		&stream.State{},
+	)
+	if migrationError != nil {
 		return fmt.Errorf("migrate persistent state: %w", migrationError)
 	}
 
