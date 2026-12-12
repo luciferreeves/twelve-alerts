@@ -13,7 +13,8 @@
   };
 
   function price(value) {
-    const digits = Math.abs(value) < 10 ? 4 : 2;
+    const amount = Math.abs(value);
+    const digits = amount < 0.01 ? 6 : amount < 10 ? 4 : 2;
     return value.toLocaleString("en-US", {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
@@ -151,7 +152,7 @@
         context.setLineDash([]);
         tip.hidden = false;
         tip.textContent =
-          point.date +
+          point.date.slice(0, 16).replace("T", " ") +
           " UTC\n" +
           (candles
             ? "O " +

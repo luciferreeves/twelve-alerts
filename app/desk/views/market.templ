@@ -11,7 +11,12 @@ templ Market(market desk.Market) {
 					@badge(market.Selection.Symbol)
 					<div>
 						<h2>{ market.Selection.Symbol }</h2>
-						<span>{ desk.Instrument(market.Selection.Symbol) }</span>
+						<span>
+							{ desk.Instrument(market.Selection.Symbol) }
+							if len(market.Points)>0 {
+								{ " · "+market.Timestamp() }
+							}
+						</span>
 					</div>
 				</div>
 				<div class="chart-tools">

@@ -6,7 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
+
+	"alerts/app/market"
 )
 
 var Ranges = []string{"1D", "1W", "1M", "3M", "1Y"}
@@ -34,17 +35,9 @@ func (selection Selection) Current() string {
 	return selection.URL(selection.Symbol, selection.Span, selection.Candles)
 }
 
-type Point struct {
-	Date  string  `json:"date"`
-	Open  float64 `json:"open"`
-	High  float64 `json:"high"`
-	Low   float64 `json:"low"`
-	Close float64 `json:"close"`
-}
-
 type Quote struct {
 	Symbol  string
-	Points  []Point
+	Points  []market.Bar
 	Latest  float64
 	Change  float64
 	Percent float64
@@ -98,9 +91,20 @@ type Market struct {
 	Selection
 	Quote
 	List    []Quote
-	Updated time.Time
 	Enabled bool
-	Watch   string
+}
+
+func (chart Market) Timestamp() string {
+	if len(chart.Points) == 0 {
+		return ""
+	}
+
+	latest := chart.Points[len(chart.Points)-1].Time
+	if chart.Span == "1D" || chart.Span == "1W" {
+		return latest.Format("2 Jan, 15:04 UTC")
+	}
+
+	return latest.Format("2 Jan 2006")
 }
 
 var Names = map[string]string{

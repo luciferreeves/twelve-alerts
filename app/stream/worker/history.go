@@ -2,14 +2,10 @@ package worker
 
 import (
 	"context"
-	"fmt"
-	"net/url"
-	"strconv"
 	"time"
 
 	market "alerts/app/market/service"
 	"alerts/app/stream"
-	"alerts/utils/numbers"
 )
 
 type seriesKey struct {
@@ -21,55 +17,28 @@ func (worker *Worker) seed(ctx context.Context, key seriesKey, definitions strea
 	duration := definitions.Duration()
 	lookback := min(market.MaximumPage, definitions.Lookback())
 	size := min(market.MaximumPage, max(800, 20*lookback))
-	parameters := url.Values{
-		"interval":   {key.interval},
-		"timezone":   {"UTC"},
-		"outputsize": {strconv.Itoa(size)},
-		"order":      {"desc"},
-		"dp":         {"8"},
-	}
 
 	expires := func(now time.Time, body []byte) time.Time {
 		return now.Truncate(duration).Add(duration)
 	}
 
 	started := time.Now().UTC()
-	history, loadError := worker.Client.Series(ctx, "time_series", key.symbol, parameters, expires)
+	history, loadError := worker.Client.History(ctx, key.symbol, key.interval, size, expires)
 	if loadError != nil {
 		return loadError
 	}
 
-	candles := make([]stream.Candle, 0, len(history.Values))
-	for _, row := range history.Values {
-		candle, parseError := readCandle(row, duration)
-		if parseError != nil {
-			return parseError
+	candles := make([]stream.Candle, len(history))
+	for index, bar := range history {
+		candles[index] = stream.Candle{
+			Start: bar.Time.Unix(),
+			Last:  bar.Time.Add(duration - time.Minute).Unix(),
+			Open:  bar.Open,
+			High:  bar.High,
+			Low:   bar.Low,
+			Close: bar.Close,
 		}
-
-		candles = append(candles, candle)
 	}
 
 	return worker.Engine.Warm(ctx, key.symbol, key.interval, candles, started)
-}
-
-func readCandle(row market.Row, duration time.Duration) (stream.Candle, error) {
-	timestamp, _ := row["datetime"].(string)
-	start, parseError := time.Parse(time.DateTime, timestamp)
-	if parseError != nil {
-		return stream.Candle{}, fmt.Errorf("parse candle time: %w", parseError)
-	}
-
-	closePrice, valid := numbers.Parse(row["close"])
-	if !valid {
-		return stream.Candle{}, fmt.Errorf("missing closing price for %s", timestamp)
-	}
-
-	return stream.Candle{
-		Start: start.Unix(),
-		Last:  start.Add(duration - time.Minute).Unix(),
-		Open:  row.Price("open", closePrice),
-		High:  row.Price("high", closePrice),
-		Low:   row.Price("low", closePrice),
-		Close: closePrice,
-	}, nil
 }
